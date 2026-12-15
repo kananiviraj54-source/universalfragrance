@@ -34,6 +34,7 @@ export function CustomersTab({ customers, settings, token, onRefresh, showToast 
   const [newPasswordInput, setNewPasswordInput] = useState('');
   const [saving, setSaving] = useState(false);
   const [copiedId, setCopiedId] = useState(null);
+  const [oneTimeReveal, setOneTimeReveal] = useState(null);
 
   const stats = useMemo(() => {
     const active = customers.filter((c) => c.is_active).length;
@@ -63,7 +64,7 @@ export function CustomersTab({ customers, settings, token, onRefresh, showToast 
       `Customer ID: ${c.customer_code}`,
       c.email ? `Email: ${c.email}` : '',
       c.phone ? `Phone: ${c.phone}` : '',
-      c.temp_password ? `Password: ${c.temp_password}` : 'Password: (set by you)',
+      'Password: (Encrypted — use your chosen password or request a reset)',
       `Login link: ${loginUrl}`
     ]
       .filter(Boolean)
@@ -88,16 +89,11 @@ export function CustomersTab({ customers, settings, token, onRefresh, showToast 
       showToast(data.error || 'Failed to generate password');
       return;
     }
-    showToast(
-      `New password generated for ${c.customer_code}`,
-      data.customer?.temp_password || ''
-    );
-    if (editing && editing.id === c.id) {
-      setEditing((prev) => ({
-        ...prev,
-        temp_password: data.customer?.temp_password || ''
-      }));
+    const freshPw = data.one_time_password || '';
+    if (freshPw) {
+      setOneTimeReveal({ customerCode: c.customer_code, name: c.name, password: freshPw });
     }
+    showToast(`New encrypted password generated for ${c.customer_code}`);
     await onRefresh();
   };
 
@@ -141,6 +137,13 @@ export function CustomersTab({ customers, settings, token, onRefresh, showToast 
           ? `Updated ${data.customer.customer_code}`
           : `Created ${data.customer.customer_code}`
       );
+      if (!isEdit && data.one_time_password) {
+        setOneTimeReveal({
+          customerCode: data.customer.customer_code,
+          name: data.customer.name,
+          password: data.one_time_password
+        });
+      }
       setEditing(null);
       setNewPasswordInput('');
       await onRefresh();
@@ -304,19 +307,13 @@ export function CustomersTab({ customers, settings, token, onRefresh, showToast 
 
                     <td className="py-3.5 px-3 text-xs">
                       <div className="flex flex-wrap items-center gap-1.5">
-                        {c.temp_password ? (
-                          <span className="px-2.5 py-1 rounded-lg bg-[#F7F5EF] border border-[#D5DEC9] font-mono font-bold text-[#1E261B] text-[11px]">
-                            {c.temp_password}
-                          </span>
-                        ) : (
-                          <span className="px-2.5 py-1 rounded-lg bg-stone-100 text-stone-600 text-[11px] font-semibold">
-                            Not Set
-                          </span>
-                        )}
+                        <span className="px-2.5 py-1 rounded-lg bg-emerald-50 border border-emerald-200 font-semibold text-emerald-800 text-[11px]">
+                          🔒 Encrypted (scrypt)
+                        </span>
                         <button
                           type="button"
                           onClick={() => handleResetPassword(c)}
-                          title="Generate new password"
+                          title="Reset & generate one-time password"
                           className="p-1.5 rounded-lg border border-[#D5DEC9] bg-white hover:border-[#E8412C] text-[#E8412C] cursor-pointer"
                         >
                           <RefreshCw className="w-3 h-3" />
@@ -494,11 +491,26 @@ export function CustomersTab({ customers, settings, token, onRefresh, showToast 
                   )}
                 </div>
 
-                {editing.temp_password && (
-                  <p className="text-xs text-[#53604E]">
-                    Current saved password:{' '}
-                    <strong className="font-mono text-[#1E261B]">{editing.temp_password}</strong>
-                  </p>
+                <p className="text-xs text-[#53604E]">
+                  Stored password: <strong className="text-emerald-800">🔒 Encrypted (one-way scrypt hash — never exposed)</strong>
+                </p>
+                {oneTimeReveal && editing.id && oneTimeReveal.customerCode === editing.customer_code && (
+                  <div className="rounded-xl bg-white border border-[#E8412C]/40 px-3 py-2 flex items-center justify-between gap-2 text-xs">
+                    <span>
+                      One-time reset password:{' '}
+                      <strong className="font-mono text-[#1E261B]">{oneTimeReveal.password}</strong>
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        navigator.clipboard?.writeText(oneTimeReveal.password);
+                        showToast('One-time password copied');
+                      }}
+                      className="px-2.5 py-1 rounded-full bg-[#1E261B] text-white text-[10px] font-bold cursor-pointer"
+                    >
+                      Copy
+                    </button>
+                  </div>
                 )}
 
                 <div>

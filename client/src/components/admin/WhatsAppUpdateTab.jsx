@@ -18,7 +18,7 @@ export function WhatsAppUpdateTab({ orders = [], settings, showToast }) {
     const name = (ord?.customer_name || customerName).trim() || 'there';
     const cn = (cnOverride !== null ? cnOverride : ord?.tracking_id || consignmentNumber).trim();
     const orderNum = ord?.order_number || selectedOrderNumber;
-    const isNewAcc = Boolean(ord?.auto_created_account && ord?.customer_temp_password);
+    const isNewAcc = Boolean(ord?.auto_created_account);
     const loginUser = ord?.email || ord?.phone || ord?.customer_code || '';
 
     const lines = [
@@ -37,9 +37,9 @@ export function WhatsAppUpdateTab({ orders = [], settings, showToast }) {
             '',
             '🔐 *Your New Website Account (Auto-Created):*',
             `• *Username:* ${loginUser}`,
-            `• *Password:* ${ord.customer_temp_password}`,
+            `• *Account ID:* ${ord?.customer_code || loginUser}`,
             `• *Login here:* ${baseUrl}/login`,
-            '_(Sign in anytime to view past orders, download your GST invoice, or change your password in My Account.)_'
+            '_(Passwords stay encrypted. Sign in to view orders, download GST invoices, or set/change your password in My Account.)_'
           ].join('\n')
         : ord?.customer_code
         ? [
@@ -115,7 +115,7 @@ export function WhatsAppUpdateTab({ orders = [], settings, showToast }) {
             {orders.slice(0, 40).map((o) => (
               <option key={o.id} value={o.order_number}>
                 #{o.order_number} · {o.customer_name} · {formatINR(o.total)}
-                {o.auto_created_account && o.customer_temp_password ? ' (New Account)' : ''}
+                {o.auto_created_account ? ' (New Account)' : ''}
               </option>
             ))}
           </select>

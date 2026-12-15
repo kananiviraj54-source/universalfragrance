@@ -24,9 +24,7 @@ function buildWhatsAppMessage(order, settings, overrides = {}) {
     .map((it) => `• ${it.name} (${it.variantLabel}) × ${it.qty}`)
     .join('\n');
   const paidTag = order.payment_status === 'paid' ? 'Paid' : 'Pending / COD';
-  const showNewCredentials = Boolean(
-    order.auto_created_account && order.customer_temp_password
-  );
+  const isNewAccount = Boolean(order.auto_created_account);
   const loginUsername = order.email || order.phone || order.customer_code || '';
 
   return [
@@ -41,14 +39,14 @@ function buildWhatsAppMessage(order, settings, overrides = {}) {
     '*Your order:*',
     itemLines,
     `*Total:* ${formatINR(order.total)} (${order.payment_method || 'Online'} · ${paidTag})`,
-    showNewCredentials
+    isNewAccount
       ? [
           '',
           '🔐 *Your New Website Account (Auto-Created):*',
           `• *Username:* ${loginUsername}`,
-          `• *Password:* ${order.customer_temp_password}`,
+          `• *Account ID:* ${order.customer_code || loginUsername}`,
           `• *Login here:* ${baseUrl}/login`,
-          '_(Optional: Login anytime to check order history, download your GST invoice, or change your password in My Account.)_'
+          '_(Your password is encrypted for security. Open My Account after login or request a password reset anytime.)_'
         ].join('\n')
       : order.customer_code
       ? [
@@ -551,9 +549,9 @@ export function OrdersTab({ orders, settings, token, onRefresh, showToast }) {
                       {order.email && (
                         <p className="text-[11px] text-[#53604E] mt-0.5">{order.email}</p>
                       )}
-                      {order.auto_created_account && order.customer_temp_password && (
+                      {order.auto_created_account && (
                         <p className="text-[10px] font-bold text-[#E8412C] mt-1">
-                          New Account · Temp PW ready for WhatsApp
+                          New Account · Auto-Created (Encrypted)
                         </p>
                       )}
                     </td>

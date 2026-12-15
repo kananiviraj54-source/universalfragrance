@@ -29,16 +29,21 @@ seedIfEmpty();
 
 const app = express();
 const PORT = process.env.PORT || 3001;
-const ADMIN_PIN = process.env.ADMIN_PIN || 'UF-Admin@2025';
-const ADMIN_TOKEN_SECRET =
-  process.env.ADMIN_TOKEN_SECRET ||
-  crypto.createHash('sha256').update(`uf-admin-session:${ADMIN_PIN}`).digest('hex');
+const ADMIN_PIN = process.env.ADMIN_PIN || '';
+function getAdminTokenSecret() {
+  if (process.env.ADMIN_TOKEN_SECRET) return process.env.ADMIN_TOKEN_SECRET;
+  const existing = db.prepare("SELECT value FROM settings WHERE key = 'admin_token_secret'").get();
+  if (existing?.value) return existing.value;
+  const fresh = crypto.randomBytes(32).toString('hex');
+  db.prepare("INSERT OR IGNORE INTO settings (key, value) VALUES ('admin_token_secret', ?)").run(fresh);
+  return fresh;
+}
 
 function createAdminToken() {
   const payload = Buffer.from(
     JSON.stringify({ role: 'admin', exp: Date.now() + 7 * 24 * 60 * 60 * 1000 })
   ).toString('base64url');
-  const sig = crypto.createHmac('sha256', ADMIN_TOKEN_SECRET).update(payload).digest('base64url');
+  const sig = crypto.createHmac('sha256', getAdminTokenSecret()).update(payload).digest('base64url');
   return `${payload}.${sig}`;
 }
 
@@ -48,7 +53,7 @@ function verifyAdminToken(token) {
   if (parts.length !== 2) return false;
   const [payload, sig] = parts;
   const expectedSig = crypto
-    .createHmac('sha256', ADMIN_TOKEN_SECRET)
+    .createHmac('sha256', getAdminTokenSecret())
     .update(payload)
     .digest('base64url');
   try {
@@ -877,7 +882,6 @@ app.post('/api/orders', (req, res) => {
           accountResult.customer.email ||
           accountResult.customer.phone ||
           accountResult.customer.customer_code,
-        temp_password: accountResult.generatedPassword || accountResult.customer.temp_password || '',
         email: accountResult.customer.email,
         phone: accountResult.customer.phone,
         is_new: true,
@@ -1042,7 +1046,6 @@ app.put('/api/account/me', requireCustomer, (req, res) => {
     req.body || {};
 
   let nextHash = customer.password_hash;
-  let nextTemp = customer.temp_password;
   if (new_password && String(new_password).trim()) {
     const trimmedNew = String(new_password).trim();
     if (trimmedNew.length < 4) {
@@ -1052,13 +1055,12 @@ app.put('/api/account/me', requireCustomer, (req, res) => {
       return res.status(400).json({ error: 'Current password is incorrect.' });
     }
     nextHash = hashPassword(trimmedNew);
-    nextTemp = '';
   }
 
   db.prepare(`
     UPDATE customers SET
       name = ?, email = ?, phone = ?, address = ?, city = ?, state = ?, pincode = ?,
-      password_hash = ?, temp_password = ?, updated_at = CURRENT_TIMESTAMP
+      password_hash = ?, temp_password = '', updated_at = CURRENT_TIMESTAMP
     WHERE id = ?
   `).run(
     name !== undefined ? String(name).trim() : customer.name,
@@ -1069,7 +1071,6 @@ app.put('/api/account/me', requireCustomer, (req, res) => {
     state !== undefined ? String(state).trim() : customer.state,
     pincode !== undefined ? String(pincode).trim() : customer.pincode,
     nextHash,
-    nextTemp,
     customer.id
   );
 
@@ -1081,7 +1082,11 @@ app.put('/api/account/me', requireCustomer, (req, res) => {
 
 app.post('/api/admin/login', (req, res) => {
   const { pin } = req.body || {};
-  if (pin !== ADMIN_PIN) {
+  const storedHashRow = db.prepare("SELECT value FROM settings WHERE key = 'admin_pin_hash'").get();
+  const ok = storedHashRow?.value
+    ? verifyPassword(String(pin || ''), storedHashRow.value)
+    : Boolean(ADMIN_PIN && pin === ADMIN_PIN);
+  if (!ok) {
     return res.status(401).json({ error: 'Invalid admin password.' });
   }
   const token = createAdminToken();
@@ -1313,7 +1318,7 @@ app.delete('/api/admin/products/:id', requireAdmin, (req, res) => {
 app.get('/api/admin/orders', requireAdmin, (_req, res) => {
   const rows = db
     .prepare(`
-      SELECT o.*, c.customer_code AS customer_code, c.temp_password AS customer_temp_password
+      SELECT o.*, c.customer_code AS customer_code
       FROM orders o
       LEFT JOIN customers c ON c.id = o.customer_id
       ORDER BY o.id DESC
@@ -1381,7 +1386,7 @@ app.post('/api/admin/customers', requireAdmin, (req, res) => {
       INSERT INTO customers (
         customer_code, name, email, phone, address, city, state, pincode,
         password_hash, temp_password, is_active, notes
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, '', ?, ?)
     `)
     .run(
       code,
@@ -1393,13 +1398,12 @@ app.post('/api/admin/customers', requireAdmin, (req, res) => {
       String(state || '').trim(),
       String(pincode || '').trim(),
       hash,
-      rawPassword,
       is_active === false ? 0 : 1,
       String(notes || '').trim()
     );
 
   const created = db.prepare('SELECT * FROM customers WHERE id = ?').get(info.lastInsertRowid);
-  res.status(201).json({ customer: sanitizeCustomerForAdmin(created) });
+  res.status(201).json({ customer: sanitizeCustomerForAdmin(created), one_time_password: rawPassword });
 });
 
 app.patch('/api/admin/customers/:id', requireAdmin, (req, res) => {
@@ -1422,21 +1426,20 @@ app.patch('/api/admin/customers/:id', requireAdmin, (req, res) => {
   } = req.body || {};
 
   let nextHash = existing.password_hash;
-  let nextTemp = existing.temp_password;
+  let oneTimePassword = '';
   if (generate_password) {
     const fresh = generateReadablePassword(phone ?? existing.phone);
     nextHash = hashPassword(fresh);
-    nextTemp = fresh;
+    oneTimePassword = fresh;
   } else if (new_password && String(new_password).trim()) {
     const trimmed = String(new_password).trim();
     nextHash = hashPassword(trimmed);
-    nextTemp = trimmed;
   }
 
   db.prepare(`
     UPDATE customers SET
       name = ?, email = ?, phone = ?, address = ?, city = ?, state = ?, pincode = ?,
-      notes = ?, is_active = ?, password_hash = ?, temp_password = ?, updated_at = CURRENT_TIMESTAMP
+      notes = ?, is_active = ?, password_hash = ?, temp_password = '', updated_at = CURRENT_TIMESTAMP
     WHERE id = ?
   `).run(
     name !== undefined ? String(name).trim() : existing.name,
@@ -1449,12 +1452,14 @@ app.patch('/api/admin/customers/:id', requireAdmin, (req, res) => {
     notes !== undefined ? String(notes).trim() : existing.notes,
     is_active === undefined ? existing.is_active : is_active ? 1 : 0,
     nextHash,
-    nextTemp,
     id
   );
 
   const updated = db.prepare('SELECT * FROM customers WHERE id = ?').get(id);
-  res.json({ customer: sanitizeCustomerForAdmin(updated) });
+  res.json({
+    customer: sanitizeCustomerForAdmin(updated),
+    ...(oneTimePassword ? { one_time_password: oneTimePassword } : {})
+  });
 });
 
 app.delete('/api/admin/customers/:id', requireAdmin, (req, res) => {

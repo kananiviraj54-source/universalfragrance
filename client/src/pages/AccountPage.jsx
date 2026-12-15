@@ -605,15 +605,14 @@ export function AccountPage() {
             <div>
               <h2 className="text-lg font-bold text-[#1E261B]">Change Password</h2>
               <p className="text-xs text-[#53604E] mt-1">
-                Replace your auto-generated password with a personal password.
+                Set or update your encrypted account password. (Leave Current Password blank if setting it for the first time.)
               </p>
             </div>
             <div>
               <label className="block text-xs font-semibold text-[#53604E] mb-1">
-                Current Password
+                Current Password (optional on first setup)
               </label>
               <input
-                required
                 type="password"
                 value={pwForm.current_password}
                 onChange={(e) => setPwForm({ ...pwForm, current_password: e.target.value })}

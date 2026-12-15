@@ -141,7 +141,7 @@ export function findOrCreateCustomer(
       INSERT INTO customers (
         customer_code, name, email, phone, address, city, state, pincode,
         password_hash, temp_password, is_active
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, '', 1)
     `)
     .run(
       code,
@@ -152,12 +152,11 @@ export function findOrCreateCustomer(
       String(city || '').trim(),
       String(state || '').trim(),
       String(pincode || '').trim(),
-      passwordHash,
-      generatedPassword
+      passwordHash
     );
 
   const created = db.prepare('SELECT * FROM customers WHERE id = ?').get(info.lastInsertRowid);
-  return { customer: created, isNew: true, generatedPassword };
+  return { customer: created, isNew: true };
 }
 
 export function linkUnassignedOrders(db) {
@@ -169,7 +168,6 @@ export function linkUnassignedOrders(db) {
   const updateOrder = db.prepare('UPDATE orders SET customer_id = ? WHERE id = ?');
   const tx = db.transaction(() => {
     for (const o of unassigned) {
-      const fixedDemoPw = o.order_number === 'UF-104821' ? 'UF-3210-DEMO' : '';
       const { customer } = findOrCreateCustomer(
         db,
         {
@@ -180,8 +178,7 @@ export function linkUnassignedOrders(db) {
           city: o.city,
           state: o.state,
           pincode: o.pincode
-        },
-        fixedDemoPw
+        }
       );
       if (customer?.id) {
         updateOrder.run(customer.id, o.id);
@@ -240,9 +237,10 @@ export function sanitizeCustomerForClient(customer) {
 
 export function sanitizeCustomerForAdmin(customer) {
   if (!customer) return null;
-  const { password_hash: _ph, ...safe } = customer;
+  const { password_hash: _ph, temp_password: _tp, ...safe } = customer;
   return {
     ...safe,
+    has_password: Boolean(customer.password_hash),
     is_active: Boolean(customer.is_active)
   };
 }

@@ -5,10 +5,8 @@ import { Buffer } from 'node:buffer';
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL') || '';
 const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || '';
-const ADMIN_PIN = Deno.env.get('ADMIN_PIN') || 'UF-Admin@2025';
-const ADMIN_TOKEN_SECRET =
-  Deno.env.get('ADMIN_TOKEN_SECRET') ||
-  crypto.createHash('sha256').update(`uf-admin-session:${ADMIN_PIN}`).digest('hex');
+const ADMIN_PIN = Deno.env.get('ADMIN_PIN') || '';
+let cachedAdminTokenSecret = Deno.env.get('ADMIN_TOKEN_SECRET') || '';
 
 const CORS_HEADERS: Record<string, string> = {
   'Access-Control-Allow-Origin': '*',
@@ -75,11 +73,29 @@ function generateReadablePassword(phone = '') {
   return `UF-${last4}-${suffix}`;
 }
 
-function createAdminToken(actor: { adminCode: string; adminName: string; adminRole: string } = {
+async function getAdminTokenSecret() {
+  if (cachedAdminTokenSecret) return cachedAdminTokenSecret;
+  const { data } = await supabase
+    .from('settings')
+    .select('value')
+    .eq('key', 'admin_token_secret')
+    .maybeSingle();
+  if (data?.value) {
+    cachedAdminTokenSecret = data.value;
+    return cachedAdminTokenSecret;
+  }
+  const fresh = crypto.randomBytes(32).toString('hex');
+  await upsertSetting('admin_token_secret', fresh);
+  cachedAdminTokenSecret = fresh;
+  return fresh;
+}
+
+async function createAdminToken(actor: { adminCode: string; adminName: string; adminRole: string } = {
   adminCode: 'OWNER',
   adminName: 'Store Owner',
   adminRole: 'owner'
 }) {
+  const secret = await getAdminTokenSecret();
   const payload = Buffer.from(
     JSON.stringify({
       role: 'admin',
@@ -89,20 +105,21 @@ function createAdminToken(actor: { adminCode: string; adminName: string; adminRo
       exp: Date.now() + 7 * 24 * 60 * 60 * 1000
     })
   ).toString('base64url');
-  const sig = crypto.createHmac('sha256', ADMIN_TOKEN_SECRET).update(payload).digest('base64url');
+  const sig = crypto.createHmac('sha256', secret).update(payload).digest('base64url');
   return `${payload}.${sig}`;
 }
 
-function verifyAdminTokenData(token: string) {
+async function verifyAdminTokenData(token: string) {
   if (!token || !String(token).includes('.')) return null;
   const parts = String(token).split('.');
   if (parts.length !== 2) return null;
   const [payload, sig] = parts;
-  const expectedSig = crypto
-    .createHmac('sha256', ADMIN_TOKEN_SECRET)
-    .update(payload)
-    .digest('base64url');
   try {
+    const secret = await getAdminTokenSecret();
+    const expectedSig = crypto
+      .createHmac('sha256', secret)
+      .update(payload)
+      .digest('base64url');
     const a = Buffer.from(sig);
     const b = Buffer.from(expectedSig);
     if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return null;
@@ -118,13 +135,9 @@ function verifyAdminTokenData(token: string) {
   }
 }
 
-function verifyAdminToken(token: string) {
-  return Boolean(verifyAdminTokenData(token));
-}
-
-function getAdminActor(req: Request) {
+async function getAdminActor(req: Request) {
   return (
-    verifyAdminTokenData(extractBearer(req)) || {
+    (await verifyAdminTokenData(extractBearer(req))) || {
       adminCode: 'OWNER',
       adminName: 'Store Owner',
       adminRole: 'owner'
@@ -137,12 +150,13 @@ function extractBearer(req: Request) {
   return auth.startsWith('Bearer ') ? auth.slice(7).trim() : '';
 }
 
-function requireAdmin(req: Request) {
+async function requireAdmin(req: Request) {
   const token = extractBearer(req);
-  if (!verifyAdminToken(token)) {
-    return json({ error: 'Unauthorized admin session' }, 401);
+  const actor = await verifyAdminTokenData(token);
+  if (!actor) {
+    return { actor: null, response: json({ error: 'Unauthorized admin session' }, 401) };
   }
-  return null;
+  return { actor, response: null };
 }
 
 async function ensureOwnerAdminExists() {
@@ -151,7 +165,7 @@ async function ensureOwnerAdminExists() {
     .select('id')
     .eq('admin_code', 'OWNER')
     .maybeSingle();
-  if (!existing) {
+  if (!existing && ADMIN_PIN) {
     await supabase.from('admin_users').insert({
       admin_code: 'OWNER',
       display_name: 'Store Owner',
@@ -263,7 +277,7 @@ function sanitizeCustomerForAdmin(c: any) {
   if (!c) return null;
   return {
     ...sanitizeCustomerForClient(c),
-    temp_password: c.temp_password || '',
+    has_password: Boolean(c.password_hash),
     notes: c.notes || '',
     updated_at: c.updated_at
   };
@@ -1267,13 +1281,12 @@ Deno.serve(async (req: Request) => {
               state: String(state).trim(),
               pincode: String(pincode).trim(),
               password_hash: hashPassword(chosen),
-              temp_password: chosen,
               is_active: true
             })
             .select()
             .single();
           if (custErr) throw custErr;
-          accountResult = { customer: createdCust, isNew: true, generatedPassword: chosen };
+          accountResult = { customer: createdCust, isNew: true };
         }
       }
 
@@ -1462,7 +1475,6 @@ Deno.serve(async (req: Request) => {
                 accountResult.customer.email ||
                 accountResult.customer.phone ||
                 accountResult.customer.customer_code,
-              temp_password: accountResult.generatedPassword || accountResult.customer.temp_password || '',
               email: accountResult.customer.email,
               phone: accountResult.customer.phone,
               is_new: true,
@@ -1663,7 +1675,6 @@ Deno.serve(async (req: Request) => {
           state: String(state || '').trim(),
           pincode: String(pincode || '').trim(),
           password_hash: hashPassword(chosenPassword),
-          temp_password: chosenPassword,
           is_active: true
         })
         .select()
@@ -1732,7 +1743,6 @@ Deno.serve(async (req: Request) => {
         await readJsonBody(req);
 
       let nextHash = customer.password_hash;
-      let nextTemp = customer.temp_password;
       if (new_password && String(new_password).trim()) {
         const trimmedNew = String(new_password).trim();
         if (trimmedNew.length < 4) {
@@ -1745,7 +1755,6 @@ Deno.serve(async (req: Request) => {
           return json({ error: 'Current password is incorrect.' }, 400);
         }
         nextHash = hashPassword(trimmedNew);
-        nextTemp = '';
       }
 
       const { data: updated, error: updErr } = await supabase
@@ -1759,7 +1768,6 @@ Deno.serve(async (req: Request) => {
           state: state !== undefined ? String(state).trim() : customer.state,
           pincode: pincode !== undefined ? String(pincode).trim() : customer.pincode,
           password_hash: nextHash,
-          temp_password: nextTemp,
           updated_at: new Date().toISOString()
         })
         .eq('id', customer.id)
@@ -1791,9 +1799,7 @@ Deno.serve(async (req: Request) => {
         if (!userRow.is_active) {
           return json({ error: 'This Admin ID is deactivated. Contact the Owner.' }, 403);
         }
-        const okPin =
-          verifyPassword(cleanPin, userRow.pin_hash) ||
-          (userRow.admin_code === 'OWNER' && cleanPin === ADMIN_PIN);
+        const okPin = verifyPassword(cleanPin, userRow.pin_hash);
         if (!okPin) {
           return json({ error: 'Invalid Admin ID or Password / PIN.' }, 401);
         }
@@ -1807,21 +1813,16 @@ Deno.serve(async (req: Request) => {
           .update({ last_login_at: new Date().toISOString() })
           .eq('id', userRow.id);
         await logAdminAudit(actor, 'LOGIN', 'admin_user', actor.adminCode, `Signed in as ${actor.adminCode}`);
-        return json({ token: createAdminToken(actor), admin: actor });
+        return json({ token: await createAdminToken(actor), admin: actor });
       }
 
-      if (!requestedCode && cleanPin === ADMIN_PIN) {
-        const actor = { adminCode: 'OWNER', adminName: 'Store Owner', adminRole: 'owner' };
-        await logAdminAudit(actor, 'LOGIN', 'admin_user', 'OWNER', 'Signed in with Owner PIN');
-        return json({ token: createAdminToken(actor), admin: actor });
-      }
       return json({ error: 'Invalid Admin ID or Password / PIN.' }, 401);
     }
 
     if (route.startsWith('/admin/')) {
-      const authFail = requireAdmin(req);
-      if (authFail) return authFail;
-      const actor = getAdminActor(req);
+      const auth = await requireAdmin(req);
+      if (auth.response) return auth.response;
+      const actor = auth.actor!;
 
       if (method === 'GET' && route === '/admin/me') {
         return json({ admin: actor });
@@ -2286,7 +2287,7 @@ Deno.serve(async (req: Request) => {
       if (method === 'GET' && route === '/admin/orders') {
         const { data: rows, error } = await supabase
           .from('orders')
-          .select('*, customers(customer_code, temp_password)')
+          .select('*, customers(customer_code)')
           .order('id', { ascending: false });
         if (error) throw error;
         return json({
@@ -2295,7 +2296,6 @@ Deno.serve(async (req: Request) => {
             return {
               ...rest,
               customer_code: c?.customer_code || '',
-              customer_temp_password: c?.temp_password || '',
               items: JSON.parse(o.items_json || '[]')
             };
           })
@@ -2425,14 +2425,19 @@ Deno.serve(async (req: Request) => {
             state: String(state || '').trim(),
             pincode: String(pincode || '').trim(),
             password_hash: hashPassword(rawPassword),
-            temp_password: rawPassword,
             is_active: is_active !== false,
             notes: String(notes || '').trim()
           })
           .select()
           .single();
         if (error) throw error;
-        return json({ customer: sanitizeCustomerForAdmin(created) }, 201);
+        return json(
+          {
+            customer: sanitizeCustomerForAdmin(created),
+            one_time_password: rawPassword
+          },
+          201
+        );
       }
 
       if (method === 'PATCH' && route.startsWith('/admin/customers/')) {
@@ -2446,15 +2451,14 @@ Deno.serve(async (req: Request) => {
 
         const body = await readJsonBody(req);
         let nextHash = existing.password_hash;
-        let nextTemp = existing.temp_password;
+        let oneTimePassword = '';
         if (body.generate_password) {
           const fresh = generateReadablePassword(body.phone ?? existing.phone);
           nextHash = hashPassword(fresh);
-          nextTemp = fresh;
+          oneTimePassword = fresh;
         } else if (body.new_password && String(body.new_password).trim()) {
           const trimmed = String(body.new_password).trim();
           nextHash = hashPassword(trimmed);
-          nextTemp = trimmed;
         }
 
         const { data: updated, error } = await supabase
@@ -2470,14 +2474,16 @@ Deno.serve(async (req: Request) => {
             notes: body.notes !== undefined ? String(body.notes).trim() : existing.notes,
             is_active: body.is_active === undefined ? existing.is_active : Boolean(body.is_active),
             password_hash: nextHash,
-            temp_password: nextTemp,
             updated_at: new Date().toISOString()
           })
           .eq('id', id)
           .select()
           .single();
         if (error) throw error;
-        return json({ customer: sanitizeCustomerForAdmin(updated) });
+        return json({
+          customer: sanitizeCustomerForAdmin(updated),
+          ...(oneTimePassword ? { one_time_password: oneTimePassword } : {})
+        });
       }
 
       if (method === 'DELETE' && route.startsWith('/admin/customers/')) {
