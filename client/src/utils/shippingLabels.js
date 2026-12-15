@@ -1,8 +1,8 @@
 import QRCode from 'qrcode';
-import { formatINR } from './format';
+import { formatINR, getPublicStoreUrl } from './format';
 
 export async function generateBrandQrDataUrl(settings) {
-  const baseUrl = (settings?.store_url || window.location.origin).replace(/\/$/, '');
+  const baseUrl = getPublicStoreUrl(settings);
   const targetUrl = `${baseUrl}/connect`;
   return QRCode.toDataURL(targetUrl, {
     width: 240,
@@ -26,7 +26,7 @@ export async function buildA4LabelsHtmlDocument(orders, settings) {
   if (!orders || orders.length === 0) return '';
 
   const qrDataUrl = await generateBrandQrDataUrl(settings);
-  const storeUrl = (settings?.store_url || window.location.origin).replace(/\/$/, '');
+  const storeUrl = getPublicStoreUrl(settings);
   const whatsappDisplay = settings?.whatsapp_display || '+91 94292 35407';
   const instaHandle = settings?.instagram_handle || '@universalfragrance';
   const thankYouNote =

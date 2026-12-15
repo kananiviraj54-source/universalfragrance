@@ -272,7 +272,10 @@ app.get('/api/settings', (_req, res) => {
     shipping_fee: Number(map.shipping_fee || 79),
     whatsapp_number: map.whatsapp_number || '919429235407',
     whatsapp_display: map.whatsapp_display || '+91 94292 35407',
-    store_url: map.store_url || 'http://localhost:3001',
+    store_url:
+      map.store_url && !/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(map.store_url)
+        ? map.store_url
+        : '',
     courier_partner: map.courier_partner || 'The Professional Couriers',
     courier_tracking_url: map.courier_tracking_url || 'https://www.tpcglobe.com/',
     courier_partners_list:
@@ -474,12 +477,17 @@ async function syncInstagramReelsFromApi({ force = false } = {}) {
   }
 
   const lastSyncedMs = map.instagram_last_synced_at ? Date.parse(map.instagram_last_synced_at) : 0;
+  const lastAttemptMs = map.instagram_last_attempt_at ? Date.parse(map.instagram_last_attempt_at) : 0;
   if (!force && lastSyncedMs && Date.now() - lastSyncedMs < IG_SYNC_TTL_MS) {
     return { synced: false, count: 0, reason: 'cache_fresh' };
+  }
+  if (!force && lastAttemptMs && Date.now() - lastAttemptMs < 15 * 60 * 1000) {
+    return { synced: false, count: 0, reason: 'retry_cooldown' };
   }
 
   igSyncPromise = (async () => {
     const upsertSetting = db.prepare('INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)');
+    upsertSetting.run('instagram_last_attempt_at', new Date().toISOString());
     try {
       const fields = 'id,caption,media_type,media_product_type,media_url,thumbnail_url,permalink,timestamp';
       let handle = map.instagram_handle || '@universalfragrance_';

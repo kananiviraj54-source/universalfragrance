@@ -15,7 +15,7 @@ const DEFAULT_SETTINGS = {
   shipping_fee: 79,
   whatsapp_number: '919429235407',
   whatsapp_display: '+91 94292 35407',
-  store_url: 'http://localhost:3001',
+  store_url: '',
   courier_partner: 'The Professional Couriers',
   courier_tracking_url: 'https://www.tpcglobe.com/',
   courier_partners_list: 'The Professional Couriers, Blue Dart, Delhivery, DTDC',

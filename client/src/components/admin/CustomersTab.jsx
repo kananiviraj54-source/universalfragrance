@@ -13,7 +13,7 @@ import {
   Users,
   X
 } from 'lucide-react';
-import { formatINR, getOrderStatusLabel } from '../../utils/format';
+import { formatINR, getOrderStatusLabel, getPublicStoreUrl } from '../../utils/format';
 
 const EMPTY_CUSTOMER = {
   name: '',
@@ -57,7 +57,7 @@ export function CustomersTab({ customers, settings, token, onRefresh, showToast 
   }, [customers, search]);
 
   const handleCopyCredentials = (c) => {
-    const baseUrl = (settings?.store_url || window.location.origin).replace(/\/$/, '');
+    const baseUrl = getPublicStoreUrl(settings);
     const loginUrl = `${baseUrl}/login?id=${encodeURIComponent(c.customer_code)}&redirect=/account`;
     const msg = [
       `Hi ${c.name}, here is your UNIVERSAL FRAGRANCE Account & Order History login:`,

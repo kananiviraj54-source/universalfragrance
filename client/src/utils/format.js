@@ -136,3 +136,16 @@ export function getOrderStatusLabel(status) {
   if (status === 'in_transit') return 'In transit';
   return status || 'Placed';
 }
+
+export function getPublicStoreUrl(settings) {
+  const configured = String(settings?.store_url || '').trim().replace(/\/+$/, '');
+  const origin =
+    typeof window !== 'undefined' && window.location?.origin
+      ? window.location.origin.replace(/\/+$/, '')
+      : '';
+  if (!configured) return origin;
+  const isLocalConfigured = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(configured);
+  const isLocalOrigin = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(origin);
+  if (isLocalConfigured && origin && !isLocalOrigin) return origin;
+  return configured;
+}

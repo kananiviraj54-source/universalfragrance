@@ -8,7 +8,7 @@ import {
   Truck,
   X
 } from 'lucide-react';
-import { ALL_ORDER_STATUSES, formatINR, getOrderStatusLabel } from '../../utils/format';
+import { ALL_ORDER_STATUSES, formatINR, getOrderStatusLabel, getPublicStoreUrl } from '../../utils/format';
 import { LabelsPrintModal } from './LabelsPrintModal';
 
 function buildWhatsAppMessage(order, settings, overrides = {}) {
@@ -19,7 +19,7 @@ function buildWhatsAppMessage(order, settings, overrides = {}) {
     order.tracking_url ||
     settings.courier_tracking_url ||
     'https://www.tpcglobe.com/';
-  const baseUrl = (settings.store_url || window.location.origin).replace(/\/$/, '');
+  const baseUrl = getPublicStoreUrl(settings);
   const itemLines = (order.items || [])
     .map((it) => `• ${it.name} (${it.variantLabel}) × ${it.qty}`)
     .join('\n');

@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Download, Printer, X } from 'lucide-react';
-import { formatINR } from '../../utils/format';
+import { formatINR, getPublicStoreUrl } from '../../utils/format';
 import { buildA4LabelsHtmlDocument, generateBrandQrDataUrl } from '../../utils/shippingLabels';
 
 export function LabelsPrintModal({ orders, settings, onClose, onPrinted }) {
@@ -43,7 +43,7 @@ export function LabelsPrintModal({ orders, settings, onClose, onPrinted }) {
     return out;
   }, [orders]);
 
-  const storeUrl = (settings?.store_url || window.location.origin).replace(/\/$/, '');
+  const storeUrl = getPublicStoreUrl(settings);
   const whatsappDisplay = settings?.whatsapp_display || '+91 94292 35407';
   const instaHandle = settings?.instagram_handle || '@universalfragrance';
   const thankYouNote =

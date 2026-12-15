@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Copy, MessageCircle } from 'lucide-react';
-import { formatINR } from '../../utils/format';
+import { formatINR, getPublicStoreUrl } from '../../utils/format';
 
 export function WhatsAppUpdateTab({ orders = [], settings, showToast }) {
   const [selectedOrderNumber, setSelectedOrderNumber] = useState('');
@@ -12,7 +12,7 @@ export function WhatsAppUpdateTab({ orders = [], settings, showToast }) {
   const partner = settings.courier_partner || 'The Professional Couriers';
   const supportPhone = settings.whatsapp_display || '+91 94292 35407';
   const trackingSite = settings.courier_tracking_url || 'https://www.tpcglobe.com/';
-  const baseUrl = (settings.store_url || window.location.origin).replace(/\/$/, '');
+  const baseUrl = getPublicStoreUrl(settings);
 
   const buildPreviewFromOrder = (ord, cnOverride = null) => {
     const name = (ord?.customer_name || customerName).trim() || 'there';

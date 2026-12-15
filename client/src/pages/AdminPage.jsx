@@ -367,7 +367,7 @@ export function AdminPage() {
                   value={adminIdInput}
                   onChange={(e) => setAdminIdInput(e.target.value.toUpperCase())}
                   placeholder="OWNER or Staff ID (e.g. RAVI)"
-                  autoComplete="username"
+                  autoComplete="off"
                 />
               </div>
 
@@ -380,7 +380,7 @@ export function AdminPage() {
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="••••••••"
-                  autoComplete="current-password"
+                  autoComplete="new-password"
                 />
               </div>
 

@@ -395,11 +395,12 @@ export function SettingsTab({ settings, token, onRefresh, showToast }) {
 
       <div>
         <label className="block text-xs font-semibold text-[#53604E] mb-1.5">
-          Store URL (used in tracking &amp; QR links)
+          Store URL (used in tracking, WhatsApp invoice &amp; QR links — leave blank to use live domain automatically)
         </label>
         <input
           value={form.store_url || ''}
           onChange={(e) => setForm({ ...form, store_url: e.target.value })}
+          placeholder="https://yourdomain.com (optional — auto-detects live domain)"
           className={inputClass}
         />
       </div>

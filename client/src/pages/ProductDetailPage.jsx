@@ -316,7 +316,7 @@ export function ProductDetailPage() {
 
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-start">
             {/* Left: 5-Photo + Video 3D Rolling Deck OR Interactive 3D Studio Bottle */}
-            <div className="lg:col-span-6 lg:sticky lg:top-24 space-y-4">
+            <div className="min-w-0 lg:col-span-6 lg:sticky lg:top-24 space-y-4">
               <div className="flex items-center justify-center sm:justify-start">
                 <div
                   className="inline-flex items-center gap-1 p-1 rounded-full border shadow-2xs"
@@ -392,7 +392,7 @@ export function ProductDetailPage() {
             </div>
 
             {/* Right: Adaptive Conversion Card */}
-            <div className="lg:col-span-6">
+            <div className="min-w-0 lg:col-span-6">
               <div
                 className={`${cardRadius} backdrop-blur-md border p-6 sm:p-8 shadow-xl space-y-6 transition-all duration-500`}
                 style={{
@@ -910,7 +910,7 @@ export function ProductDetailPage() {
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
             {/* Longevity Curve Card */}
             <div
-              className={`lg:col-span-7 ${cardRadius} border p-6 sm:p-7 space-y-4`}
+              className={`min-w-0 lg:col-span-7 ${cardRadius} border p-6 sm:p-7 space-y-4`}
               style={{ backgroundColor: theme.cardBg, borderColor: theme.border }}
             >
               <div className="flex items-baseline justify-between">
@@ -995,7 +995,7 @@ export function ProductDetailPage() {
 
             {/* Projection + Occasion Card */}
             <div
-              className={`lg:col-span-5 ${cardRadius} border p-6 sm:p-7 flex flex-col justify-between gap-5`}
+              className={`min-w-0 lg:col-span-5 ${cardRadius} border p-6 sm:p-7 flex flex-col justify-between gap-5`}
               style={{
                 backgroundColor: theme.surfaceBg,
                 borderColor: theme.border
