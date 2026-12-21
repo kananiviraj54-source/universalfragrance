@@ -174,11 +174,6 @@ export function Footer() {
                   Saved scents
                 </Link>
               </li>
-              <li>
-                <Link to="/admin" className="hover:text-[#E7EDE0] transition-colors text-[#9CAF88]">
-                  Store admin
-                </Link>
-              </li>
             </ul>
           </div>
         </div>

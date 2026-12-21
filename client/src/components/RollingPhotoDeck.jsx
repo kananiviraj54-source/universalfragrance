@@ -12,8 +12,18 @@ export function RollingPhotoDeck({
 }) {
   const slides = useMemo(() => {
     const imgList = images.length > 0 ? images : ['/images/serein.jpg'];
-    const items = imgList.map((src) => ({ type: 'image', src }));
-    if (product && (product.top_notes || product.heart_notes || product.base_notes || product.short_notes)) {
+    const notesImgUrl = product?.notes_image_url ? String(product.notes_image_url).trim() : '';
+    const items = imgList.map((src) => ({
+      type: 'image',
+      src,
+      isNotesPhoto: Boolean(notesImgUrl && src === notesImgUrl)
+    }));
+    const hasGeneratedNotesInGallery = Boolean(notesImgUrl && imgList.includes(notesImgUrl));
+    if (
+      !hasGeneratedNotesInGallery &&
+      product &&
+      (product.top_notes || product.heart_notes || product.base_notes || product.short_notes)
+    ) {
       items.push({
         type: 'notes_card',
         product
@@ -164,7 +174,7 @@ export function RollingPhotoDeck({
               / {String(total).padStart(2, '0')}
             </span>
           </span>
-          {slides[activeIndex]?.type === 'notes_card' && (
+          {(slides[activeIndex]?.type === 'notes_card' || slides[activeIndex]?.isNotesPhoto) && (
             <span
               className="px-1.5 py-0.5 rounded-full text-[9px] font-extrabold uppercase text-white"
               style={{ backgroundColor: t.accent }}

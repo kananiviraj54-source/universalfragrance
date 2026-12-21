@@ -215,13 +215,6 @@ export function Header() {
             </div>
             <div className="pt-6 border-t border-[#D5DEC9] text-xs text-[#53604E] space-y-2">
               <p>Free shipping above ₹{settings.free_shipping_threshold.toLocaleString('en-IN')}</p>
-              <Link
-                to="/admin"
-                onClick={() => setMobileOpen(false)}
-                className="inline-block text-[#E8412C] font-semibold"
-              >
-                Store Admin →
-              </Link>
             </div>
           </div>
         </div>

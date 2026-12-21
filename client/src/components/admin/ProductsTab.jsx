@@ -1,5 +1,5 @@
-import React, { useMemo, useState } from 'react';
-import { ImagePlus, Palette, Pencil, Plus, Search, Trash2, Upload, Video, Wand2, X } from 'lucide-react';
+import React, { Suspense, lazy, useMemo, useState } from 'react';
+import { FileSpreadsheet, ImagePlus, Layers, Palette, Pencil, Plus, Search, Sparkles, Trash2, Upload, Video, Wand2, X } from 'lucide-react';
 import {
   BADGE_PRESETS,
   CATEGORY_LABELS,
@@ -9,11 +9,16 @@ import {
   getCategoryLabel,
   parseOccasions
 } from '../../utils/format';
+import { uploadGeneratedNotesChart } from '../../utils/notesChartGenerator';
 import {
   PRODUCT_THEME_OPTIONS,
   extractDominantThemeHex,
   resolveProductTheme
 } from '../../utils/productTheme';
+
+const BulkProductModal = lazy(() =>
+  import('./BulkProductModal').then((m) => ({ default: m.BulkProductModal }))
+);
 
 const EMPTY_PRODUCT = {
   name: '',
@@ -27,6 +32,7 @@ const EMPTY_PRODUCT = {
   format_label: 'Pure Attar Oil',
   badge: '',
   occasions: 'Daily Wear',
+  notes_image_url: '',
   image_url: '',
   gallery: [],
   video_url: '',
@@ -70,6 +76,44 @@ export function ProductsTab({ products, token, onRefresh, showToast }) {
   const [uploadingVideo, setUploadingVideo] = useState(false);
   const [saving, setSaving] = useState(false);
   const [extractingColor, setExtractingColor] = useState(false);
+  const [generatingNotes, setGeneratingNotes] = useState(false);
+  const [showNewChooser, setShowNewChooser] = useState(false);
+  const [showBulkModal, setShowBulkModal] = useState(false);
+
+  const handleGenerateNotesPhoto = async () => {
+    if (!editing) return;
+    if (!editing.name && !editing.top_notes && !editing.heart_notes && !editing.base_notes) {
+      showToast('Enter product name and Top / Heart / Base notes first');
+      return;
+    }
+    setGeneratingNotes(true);
+    try {
+      const theme = resolveProductTheme(editing);
+      const url = await uploadGeneratedNotesChart({ product: editing, theme, token });
+      setEditing((prev) => {
+        const current = Array.isArray(prev.gallery)
+          ? prev.gallery
+          : prev.image_url
+          ? [prev.image_url]
+          : [];
+        const withoutOldNotes = prev.notes_image_url
+          ? current.filter((u) => u !== prev.notes_image_url)
+          : current;
+        const nextGallery = [...withoutOldNotes.slice(0, 4), url].slice(0, 6);
+        return {
+          ...prev,
+          notes_image_url: url,
+          gallery: nextGallery,
+          image_url: nextGallery[0] || url
+        };
+      });
+      showToast('5th Olfactive Notes Chart photo generated & attached');
+    } catch (err) {
+      showToast(err.message || 'Could not generate Notes Chart photo');
+    } finally {
+      setGeneratingNotes(false);
+    }
+  };
 
   const handleProductVideoUpload = async (e) => {
     const file = e.target.files?.[0];
@@ -336,14 +380,24 @@ export function ProductsTab({ products, token, onRefresh, showToast }) {
           </div>
         </div>
 
-        <button
-          type="button"
-          onClick={() => setEditing(JSON.parse(JSON.stringify(EMPTY_PRODUCT)))}
-          className="inline-flex items-center gap-1.5 px-5 py-2 rounded-full bg-[#E8412C] hover:bg-[#C93320] text-white text-xs font-semibold transition-colors cursor-pointer self-start lg:self-auto"
-        >
-          <Plus className="w-3.5 h-3.5" />
-          New product
-        </button>
+        <div className="flex flex-wrap items-center gap-2 self-start lg:self-auto">
+          <button
+            type="button"
+            onClick={() => setShowBulkModal(true)}
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full border border-[#D5DEC9] bg-white hover:border-[#E8412C] text-[#1E261B] text-xs font-semibold transition-colors cursor-pointer"
+          >
+            <FileSpreadsheet className="w-3.5 h-3.5 text-[#E8412C]" />
+            Bulk Excel / Export
+          </button>
+          <button
+            type="button"
+            onClick={() => setShowNewChooser(true)}
+            className="inline-flex items-center gap-1.5 px-5 py-2 rounded-full bg-[#E8412C] hover:bg-[#C93320] text-white text-xs font-semibold transition-colors cursor-pointer"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            New product
+          </button>
+        </div>
       </div>
 
       {/* Table */}
@@ -662,17 +716,28 @@ export function ProductsTab({ products, token, onRefresh, showToast }) {
                       Add 4–5 photos to power the 3D rolling gallery on the product page.
                     </p>
                   </div>
-                  <label className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-[#E8412C] hover:bg-[#C93320] text-white text-xs font-semibold cursor-pointer">
-                    <Upload className="w-3.5 h-3.5" />
-                    {uploading ? 'Uploading...' : 'Upload photos'}
-                    <input
-                      type="file"
-                      accept="image/*"
-                      multiple
-                      onChange={handleImageUpload}
-                      className="hidden"
-                    />
-                  </label>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      disabled={generatingNotes}
+                      onClick={handleGenerateNotesPhoto}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-white border border-[#D5DEC9] hover:border-[#E8412C] text-[#1E261B] text-xs font-semibold cursor-pointer disabled:opacity-50"
+                    >
+                      <Sparkles className="w-3.5 h-3.5 text-[#E8412C]" />
+                      {generatingNotes ? 'Generating PNG…' : 'Auto 5th Notes Chart'}
+                    </button>
+                    <label className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-[#E8412C] hover:bg-[#C93320] text-white text-xs font-semibold cursor-pointer">
+                      <Upload className="w-3.5 h-3.5" />
+                      {uploading ? 'Uploading...' : 'Upload photos'}
+                      <input
+                        type="file"
+                        accept="image/*"
+                        multiple
+                        onChange={handleImageUpload}
+                        className="hidden"
+                      />
+                    </label>
+                  </div>
                 </div>
 
                 {(editing.gallery?.length > 0 || editing.image_url) && (
@@ -1089,6 +1154,92 @@ export function ProductsTab({ products, token, onRefresh, showToast }) {
             </form>
           </div>
         </div>
+      )}
+
+      {/* Mode Chooser Modal when clicking "+ New product" */}
+      {showNewChooser && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#1E261B]/55 backdrop-blur-xs"
+          onClick={() => setShowNewChooser(false)}
+        >
+          <div
+            className="w-full max-w-xl rounded-3xl border border-[#D5DEC9] bg-[#FCFBF7] p-6 sm:p-7 shadow-2xl space-y-5"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-4 pb-3 border-b border-[#D5DEC9]">
+              <div>
+                <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-[#E8412C]">
+                  Add Products
+                </p>
+                <h2 className="text-lg font-extrabold text-[#1E261B] mt-0.5">
+                  How would you like to list?
+                </h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowNewChooser(false)}
+                className="p-1.5 rounded-full text-[#53604E] hover:text-[#1E261B] hover:bg-[#D5DEC9]/40 cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <button
+                type="button"
+                onClick={() => {
+                  setShowNewChooser(false);
+                  setEditing(JSON.parse(JSON.stringify(EMPTY_PRODUCT)));
+                }}
+                className="text-left rounded-2xl border border-[#D5DEC9] bg-white hover:border-[#E8412C] hover:shadow-md p-5 space-y-2.5 transition-all cursor-pointer group"
+              >
+                <div className="w-10 h-10 rounded-xl bg-[#F7F5EF] border border-[#D5DEC9] flex items-center justify-center text-[#1E261B] group-hover:bg-[#E8412C] group-hover:text-white transition-colors">
+                  <Plus className="w-5 h-5" />
+                </div>
+                <p className="text-sm font-extrabold text-[#1E261B]">Single Product</p>
+                <p className="text-xs text-[#53604E] leading-relaxed">
+                  Add one fragrance with full details, photos, bottle sizes, and optional auto Notes Chart.
+                </p>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setShowNewChooser(false);
+                  setShowBulkModal(true);
+                }}
+                className="text-left rounded-2xl border-2 border-[#E8412C]/40 bg-white hover:border-[#E8412C] hover:shadow-md p-5 space-y-2.5 transition-all cursor-pointer group"
+              >
+                <div className="w-10 h-10 rounded-xl bg-[#E7EDE0] border border-[#D5DEC9] flex items-center justify-center text-[#E8412C] group-hover:bg-[#E8412C] group-hover:text-white transition-colors">
+                  <Layers className="w-5 h-5" />
+                </div>
+                <p className="text-sm font-extrabold text-[#1E261B]">Multiple / Bulk (Excel + Folder)</p>
+                <p className="text-xs text-[#53604E] leading-relaxed">
+                  Download category Excel sheet, drop your photo folder (<code className="text-[10.5px] font-semibold">Name_1..4</code>), auto-create 5th Notes Chart &amp; publish together.
+                </p>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Lazy-Loaded Bulk Product Studio Modal */}
+      {showBulkModal && (
+        <Suspense
+          fallback={
+            <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#1E261B]/50 text-white text-sm font-semibold">
+              Loading Bulk Excel Studio…
+            </div>
+          }
+        >
+          <BulkProductModal
+            products={products}
+            token={token}
+            onClose={() => setShowBulkModal(false)}
+            onSaved={onRefresh}
+            showToast={showToast}
+          />
+        </Suspense>
       )}
     </div>
   );
