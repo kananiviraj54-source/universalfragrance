@@ -297,6 +297,35 @@ export function OrdersTab({ orders, settings, token, onRefresh, showToast }) {
     }
   }[stageFilter];
 
+  const todayCollectionSummary = useMemo(() => {
+    const toIST = (dt) =>
+      new Intl.DateTimeFormat('en-CA', {
+        timeZone: 'Asia/Kolkata',
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit'
+      }).format(new Date(dt));
+    const todayKey = toIST(new Date());
+    const activeOrders = (orders || []).filter((o) => o.order_status !== 'cancelled');
+    const todayOrders = activeOrders.filter((o) => toIST(o.created_at) === todayKey);
+
+    const isRzp = (o) => String(o.payment_method || '').toUpperCase() !== 'COD';
+    const rzpPaidOrders = activeOrders.filter((o) => isRzp(o) && o.payment_status === 'paid');
+    const todayRzpOrders = todayOrders.filter((o) => isRzp(o) && o.payment_status === 'paid');
+    const todayCodOrders = todayOrders.filter((o) => !isRzp(o));
+
+    return {
+      todayKey,
+      todayOrdersCount: todayOrders.length,
+      todayRzpPaid: todayRzpOrders.reduce((s, o) => s + Number(o.total || 0), 0),
+      todayCodTotal: todayCodOrders.reduce((s, o) => s + Number(o.total || 0), 0),
+      todayDiscounts: todayOrders.reduce((s, o) => s + Number(o.discount || 0), 0),
+      allRzpPaid: rzpPaidOrders.reduce((s, o) => s + Number(o.total || 0), 0),
+      allRzpCount: rzpPaidOrders.length,
+      allDiscounts: activeOrders.reduce((s, o) => s + Number(o.discount || 0), 0)
+    };
+  }, [orders]);
+
   const kpiCards = [
     { key: 'to_accept', label: 'To Accept', count: stageCounts.to_accept },
     { key: 'to_pack', label: 'To Pack', count: stageCounts.to_pack },
@@ -360,6 +389,57 @@ export function OrdersTab({ orders, settings, token, onRefresh, showToast }) {
 
   return (
     <div className="space-y-5">
+      {/* Today's Razorpay Collections & Offer Discounts Strip */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <div className="rounded-2xl border border-[#D5DEC9] bg-white p-4">
+          <p className="text-[10.5px] font-bold uppercase tracking-wider text-[#53604E]">
+            Today&apos;s Razorpay Paid
+          </p>
+          <p className="text-xl font-extrabold text-emerald-700 mt-1 tabular-nums">
+            {formatINR(todayCollectionSummary.todayRzpPaid)}
+          </p>
+          <p className="text-[11px] text-[#53604E] mt-0.5">
+            {todayCollectionSummary.todayOrdersCount} website order(s) today ({todayCollectionSummary.todayKey})
+          </p>
+        </div>
+
+        <div className="rounded-2xl border border-[#D5DEC9] bg-white p-4">
+          <p className="text-[10.5px] font-bold uppercase tracking-wider text-[#53604E]">
+            All-Time Razorpay Paid
+          </p>
+          <p className="text-xl font-extrabold text-[#1E261B] mt-1 tabular-nums">
+            {formatINR(todayCollectionSummary.allRzpPaid)}
+          </p>
+          <p className="text-[11px] text-[#53604E] mt-0.5">
+            {todayCollectionSummary.allRzpCount} online paid order(s)
+          </p>
+        </div>
+
+        <div className="rounded-2xl border border-[#D5DEC9] bg-white p-4">
+          <p className="text-[10.5px] font-bold uppercase tracking-wider text-[#53604E]">
+            Today&apos;s Offer Discounts
+          </p>
+          <p className="text-xl font-extrabold text-[#E8412C] mt-1 tabular-nums">
+            {formatINR(todayCollectionSummary.todayDiscounts)}
+          </p>
+          <p className="text-[11px] text-[#53604E] mt-0.5">
+            Total discounts all-time: {formatINR(todayCollectionSummary.allDiscounts)}
+          </p>
+        </div>
+
+        <div className="rounded-2xl border border-[#D5DEC9] bg-white p-4">
+          <p className="text-[10.5px] font-bold uppercase tracking-wider text-[#53604E]">
+            Today&apos;s COD Orders
+          </p>
+          <p className="text-xl font-extrabold text-[#1E261B] mt-1 tabular-nums">
+            {formatINR(todayCollectionSummary.todayCodTotal)}
+          </p>
+          <p className="text-[11px] text-[#53604E] mt-0.5">
+            Pay-on-delivery pending collection
+          </p>
+        </div>
+      </div>
+
       {/* 6 Stage KPI Filter Cards */}
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
         {kpiCards.map((card) => {
@@ -564,8 +644,41 @@ export function OrdersTab({ orders, settings, token, onRefresh, showToast }) {
                       ))}
                     </td>
 
-                    <td className="py-4 px-4 whitespace-nowrap font-bold text-[#1E261B] text-sm tabular-nums">
-                      {formatINR(order.total)}
+                    <td className="py-4 px-4 whitespace-nowrap text-xs tabular-nums min-w-[165px]">
+                      <div className="space-y-0.5">
+                        {(Number(order.discount || 0) > 0 || Number(order.shipping || 0) > 0) && (
+                          <div className="text-[11px] text-[#53604E] flex items-center justify-between gap-2">
+                            <span>Original Price:</span>
+                            <span className="font-semibold text-[#1E261B]">
+                              {formatINR(order.subtotal ?? order.total)}
+                            </span>
+                          </div>
+                        )}
+                        {Number(order.discount || 0) > 0 && (
+                          <div className="text-[11px] text-emerald-700 font-semibold flex items-center justify-between gap-2">
+                            <span>
+                              Offer{order.promo_code ? ` (${order.promo_code})` : ''}:
+                            </span>
+                            <span>-{formatINR(order.discount)}</span>
+                          </div>
+                        )}
+                        {Number(order.shipping || 0) > 0 && (
+                          <div className="text-[11px] text-[#53604E] flex items-center justify-between gap-2">
+                            <span>Shipping:</span>
+                            <span>+{formatINR(order.shipping)}</span>
+                          </div>
+                        )}
+                        <div className="pt-0.5 border-t border-[#E2E8DA] flex items-center justify-between gap-2">
+                          <span className="text-[11px] font-bold text-[#53604E]">
+                            {order.payment_status === 'paid'
+                              ? order.payment_method || 'Paid'
+                              : 'Payable:'}
+                          </span>
+                          <span className="font-extrabold text-[#1E261B] text-sm">
+                            {formatINR(order.total)}
+                          </span>
+                        </div>
+                      </div>
                     </td>
 
                     <td className="py-4 px-4 min-w-[180px] space-y-2">

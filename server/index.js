@@ -1951,6 +1951,133 @@ app.post('/api/admin/razorpay/test', requireAdmin, async (req, res) => {
   }
 });
 
+app.get('/api/admin/razorpay/payments', requireAdmin, async (req, res) => {
+  const map = getSettingsMap();
+  const keyId = String(map.razorpay_key_id || process.env.RAZORPAY_KEY_ID || '').trim();
+  const keySecret = String(map.razorpay_key_secret || process.env.RAZORPAY_KEY_SECRET || '').trim();
+
+  if (!keyId || !keySecret) {
+    return res.json({
+      connected: false,
+      error: 'Razorpay keys not configured.',
+      todayCapturedAmount: 0,
+      todayCapturedCount: 0,
+      totalCapturedAmount: 0,
+      totalCapturedCount: 0,
+      payments: []
+    });
+  }
+
+  try {
+    const auth = Buffer.from(`${keyId}:${keySecret}`).toString('base64');
+    const count = Math.min(100, Math.max(10, Number(req.query.count || 50)));
+    const rzpRes = await fetch(`https://api.razorpay.com/v1/payments?count=${count}`, {
+      headers: { Authorization: `Basic ${auth}` }
+    });
+    const data = await rzpRes.json();
+    if (!rzpRes.ok) {
+      throw new Error(data?.error?.description || 'Failed to fetch Razorpay payments');
+    }
+
+    const orderRows = db.prepare('SELECT * FROM orders ORDER BY id DESC LIMIT 500').all();
+    const orderByPaymentId = new Map();
+    const orderByGatewayId = new Map();
+    for (const o of orderRows) {
+      if (o.payment_id) orderByPaymentId.set(String(o.payment_id), o);
+      if (o.gateway_order_id) orderByGatewayId.set(String(o.gateway_order_id), o);
+    }
+
+    const toISTKey = (dt) =>
+      new Intl.DateTimeFormat('en-CA', {
+        timeZone: 'Asia/Kolkata',
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit'
+      }).format(dt);
+    const todayIST = toISTKey(new Date());
+
+    let todayCapturedAmount = 0;
+    let todayCapturedCount = 0;
+    let totalCapturedAmount = 0;
+    let totalCapturedCount = 0;
+
+    const payments = (data?.items || []).map((p) => {
+      const amount = Math.round((Number(p.amount || 0) / 100 + Number.EPSILON) * 100) / 100;
+      const createdIso = p.created_at
+        ? new Date(Number(p.created_at) * 1000).toISOString()
+        : new Date().toISOString();
+      const isCaptured = String(p.status || '').toLowerCase() === 'captured';
+      const istDate = toISTKey(new Date(createdIso));
+      if (isCaptured) {
+        totalCapturedAmount = Math.round((totalCapturedAmount + amount + Number.EPSILON) * 100) / 100;
+        totalCapturedCount += 1;
+        if (istDate === todayIST) {
+          todayCapturedAmount = Math.round((todayCapturedAmount + amount + Number.EPSILON) * 100) / 100;
+          todayCapturedCount += 1;
+        }
+      }
+
+      const matchedOrder =
+        orderByPaymentId.get(String(p.id)) ||
+        (p.order_id ? orderByGatewayId.get(String(p.order_id)) : null) ||
+        null;
+
+      return {
+        id: p.id,
+        gateway_order_id: p.order_id || '',
+        amount,
+        currency: p.currency || 'INR',
+        status: p.status || 'created',
+        method: p.method || 'online',
+        vpa: p.vpa || '',
+        bank: p.bank || '',
+        wallet: p.wallet || '',
+        email: p.email || '',
+        contact: p.contact || '',
+        fee: Math.round((Number(p.fee || 0) / 100 + Number.EPSILON) * 100) / 100,
+        tax: Math.round((Number(p.tax || 0) / 100 + Number.EPSILON) * 100) / 100,
+        upi_transaction_id:
+          p.acquirer_data?.upi_transaction_id ||
+          p.acquirer_data?.rrn ||
+          p.acquirer_data?.bank_transaction_id ||
+          '',
+        created_at: createdIso,
+        ist_date: istDate,
+        order_number: matchedOrder?.order_number || '',
+        customer_name: matchedOrder?.customer_name || p.notes?.customer_name || '',
+        subtotal: matchedOrder ? Number(matchedOrder.subtotal || 0) : amount,
+        promo_code: matchedOrder?.promo_code || '',
+        discount: matchedOrder ? Number(matchedOrder.discount || 0) : 0,
+        shipping: matchedOrder ? Number(matchedOrder.shipping || 0) : 0,
+        order_total: matchedOrder ? Number(matchedOrder.total || 0) : amount,
+        order_status: matchedOrder?.order_status || '',
+        invoice_number: matchedOrder?.invoice_number || ''
+      };
+    });
+
+    res.json({
+      connected: true,
+      mode: keyId.startsWith('rzp_live_') ? 'live' : 'test',
+      todayDateIST: todayIST,
+      todayCapturedAmount,
+      todayCapturedCount,
+      totalCapturedAmount,
+      totalCapturedCount,
+      payments
+    });
+  } catch (err) {
+    res.status(502).json({
+      connected: true,
+      error: err.message || 'Could not load Razorpay payments',
+      todayCapturedAmount: 0,
+      todayCapturedCount: 0,
+      totalCapturedAmount: 0,
+      totalCapturedCount: 0,
+      payments: []
+    });
+  }
+});
+
 // Production static serving (local standalone server)
 const distDir = path.join(__dirname, '..', 'client', 'dist');
 if (

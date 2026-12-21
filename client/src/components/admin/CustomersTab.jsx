@@ -155,20 +155,27 @@ export function CustomersTab({ customers, settings, token, onRefresh, showToast 
   };
 
   const handleDelete = async (c) => {
-    if (
-      !window.confirm(
-        `Remove customer login for "${c.name}" (${c.customer_code})? Existing order history stays intact.`
-      )
-    ) {
+    const orderCount = Number(c.order_count || 0);
+    const msg =
+      orderCount > 0
+        ? `⚠️ WARNING: "${c.name}" (${c.customer_code}) is a real buyer with ${orderCount} order(s) (Total ${formatINR(c.total_spent)}). Remove their login account? Order records remain safe.`
+        : `Remove customer login for "${c.name}" (${c.customer_code})?`;
+    if (!window.confirm(msg)) {
       return;
     }
-    const res = await fetch(`/api/admin/customers/${c.id}`, {
-      method: 'DELETE',
-      headers: { Authorization: `Bearer ${token}` }
-    });
+    const res = await fetch(
+      `/api/admin/customers/${c.id}${orderCount > 0 ? '?force=true' : ''}`,
+      {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${token}` }
+      }
+    );
     if (res.ok) {
       showToast(`Removed account ${c.customer_code}`);
       await onRefresh();
+    } else {
+      const data = await res.json().catch(() => ({}));
+      showToast(data.error || 'Could not remove customer account');
     }
   };
 

@@ -9,7 +9,14 @@ import {
 } from '../../../utils/erpHelpers';
 import { CapsulePlatformBarsChart, ChannelDonutChart } from './ErpSvgCharts';
 
-export function ErpAnalyticsView({ invoices = [], websiteOrders = [], currency = '₹' }) {
+export function ErpAnalyticsView({
+  invoices = [],
+  websiteOrders = [],
+  razorpayReport = null,
+  razorpayLoading = false,
+  onRefreshRazorpay,
+  currency = '₹'
+}) {
   const [rangeMode, setRangeMode] = useState('all');
   const [fromDate, setFromDate] = useState('');
   const [toDate, setToDate] = useState('');
@@ -73,6 +80,14 @@ export function ErpAnalyticsView({ invoices = [], websiteOrders = [], currency =
     [list]
   );
   const avgOrder = list.length ? totalRev / list.length : 0;
+  const totalDiscountGiven = useMemo(
+    () => list.reduce((s, r) => s + Number(r.discount || 0), 0),
+    [list]
+  );
+  const totalBeforeOffer = useMemo(
+    () => list.reduce((s, r) => s + Number(r.subtotal || r.grandTotal || 0), 0),
+    [list]
+  );
 
   const platformStats = useMemo(() => {
     const activePlatforms = platformMode === 'all' ? ALL_PLATFORMS : [platformMode];
@@ -317,6 +332,23 @@ export function ErpAnalyticsView({ invoices = [], websiteOrders = [], currency =
               <span className="erp-hint">{breakdownRows.length} records</span>
             </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+              {onRefreshRazorpay && (
+                <button
+                  type="button"
+                  className="erp-btn erp-btn-secondary erp-btn-sm"
+                  disabled={razorpayLoading}
+                  onClick={() => onRefreshRazorpay({ silent: false })}
+                >
+                  {razorpayLoading ? 'Syncing Razorpay…' : 'Sync Razorpay Live ↻'}
+                </button>
+              )}
+              <span className="erp-hint">
+                Before Offers: <strong>{formatErpMoney(totalBeforeOffer, currency)}</strong> • Discounts:{' '}
+                <strong style={{ color: '#047857' }}>-{formatErpMoney(totalDiscountGiven, currency)}</strong>
+                {razorpayReport?.connected && !razorpayReport?.error
+                  ? ` • Live Razorpay Today: ${formatErpMoney(razorpayReport.todayCapturedAmount, currency)}`
+                  : ''}
+              </span>
               <input
                 type="date"
                 value={breakdownDate}
@@ -356,7 +388,9 @@ export function ErpAnalyticsView({ invoices = [], websiteOrders = [], currency =
                   <th>Source</th>
                   <th>Channel / Ref</th>
                   <th>Items</th>
-                  <th>Total</th>
+                  <th>Before Offer</th>
+                  <th>Offer / Discount</th>
+                  <th>Actual Paid</th>
                 </tr>
               </thead>
               <tbody>
@@ -378,8 +412,23 @@ export function ErpAnalyticsView({ invoices = [], websiteOrders = [], currency =
                       <td>
                         <strong>{rec.channel}</strong>{' '}
                         {rec.orderRef ? <span className="erp-mono erp-hint">({rec.orderRef})</span> : null}
+                        {rec.paymentId ? (
+                          <div className="erp-mono erp-hint" style={{ fontSize: 10 }}>
+                            {rec.paymentMode || 'Razorpay'} • {rec.paymentId}
+                          </div>
+                        ) : null}
                       </td>
                       <td>{(rec.items || []).map((i) => `${i.name} ×${i.qty}`).join(', ')}</td>
+                      <td>{formatErpMoney(rec.subtotal || rec.grandTotal, currency)}</td>
+                      <td>
+                        {Number(rec.discount || 0) > 0 ? (
+                          <span className="erp-badge erp-badge-success">
+                            {rec.promoCode ? `${rec.promoCode} ` : ''}-{formatErpMoney(rec.discount, currency)}
+                          </span>
+                        ) : (
+                          <span className="erp-hint">—</span>
+                        )}
+                      </td>
                       <td>
                         <strong>{formatErpMoney(rec.grandTotal, currency)}</strong>
                       </td>
@@ -387,7 +436,7 @@ export function ErpAnalyticsView({ invoices = [], websiteOrders = [], currency =
                   ))
                 ) : (
                   <tr>
-                    <td colSpan={5}>
+                    <td colSpan={7}>
                       <div className="erp-empty-state">No orders or dispatches match this filter.</div>
                     </td>
                   </tr>

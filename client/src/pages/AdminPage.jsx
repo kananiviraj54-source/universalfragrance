@@ -128,6 +128,9 @@ export function AdminPage() {
   const [metaAdsData, setMetaAdsData] = useState(null);
   const [metaPreset, setMetaPreset] = useState('last_7d');
   const [metaLoading, setMetaLoading] = useState(false);
+  const [razorpayReport, setRazorpayReport] = useState(null);
+  const [razorpayLoading, setRazorpayLoading] = useState(false);
+  const lastRzpFetchRef = useRef(0);
   const [adminUsers, setAdminUsers] = useState([]);
   const [auditLogs, setAuditLogs] = useState([]);
 
@@ -144,6 +147,27 @@ export function AdminPage() {
     setErpTheme(next);
     localStorage.setItem('uf_erp_theme', next);
   };
+
+  const loadRazorpayPayments = useCallback(
+    async ({ silent = false } = {}) => {
+      if (!token) return;
+      if (!silent) setRazorpayLoading(true);
+      try {
+        const res = await fetch('/api/admin/razorpay/payments', {
+          headers: { Authorization: `Bearer ${token}` }
+        });
+        if (res.ok) {
+          setRazorpayReport(await res.json());
+          lastRzpFetchRef.current = Date.now();
+        }
+      } catch (err) {
+        console.error('Razorpay payments load error', err);
+      } finally {
+        if (!silent) setRazorpayLoading(false);
+      }
+    },
+    [token]
+  );
 
   const loadMetaAds = useCallback(
     async (preset = 'last_7d', opts = {}) => {
@@ -231,7 +255,15 @@ export function AdminPage() {
           sessionStorage.setItem('uf_admin_actor', JSON.stringify(uData.currentAdmin));
         }
 
+        const orderArrived =
+          silent &&
+          prevOrderCountRef.current !== null &&
+          nextOrders.length > prevOrderCountRef.current;
+
         await loadMetaAds(metaPreset, { silent });
+        if (!silent || orderArrived || Date.now() - lastRzpFetchRef.current > 20000) {
+          await loadRazorpayPayments({ silent: true });
+        }
         setLastLiveSyncAt(new Date());
       } catch (err) {
         console.error('Admin/ERP load error', err);
@@ -239,7 +271,7 @@ export function AdminPage() {
         syncInFlightRef.current = false;
       }
     },
-    [token, metaPreset, loadMetaAds, showToast]
+    [token, metaPreset, loadMetaAds, loadRazorpayPayments, showToast]
   );
 
   useEffect(() => {
@@ -597,6 +629,9 @@ export function AdminPage() {
                   invoices={erpInvoices}
                   websiteOrders={websiteOrdersErp}
                   metaAdsData={metaAdsData}
+                  razorpayReport={razorpayReport}
+                  razorpayLoading={razorpayLoading}
+                  onRefreshRazorpay={loadRazorpayPayments}
                   currency={currency}
                   onNavigate={handleNavigate}
                   onOpenRestock={(sku) => setRestockTarget(sku)}
@@ -654,6 +689,9 @@ export function AdminPage() {
                 <ErpAnalyticsView
                   invoices={erpInvoices}
                   websiteOrders={websiteOrdersErp}
+                  razorpayReport={razorpayReport}
+                  razorpayLoading={razorpayLoading}
+                  onRefreshRazorpay={loadRazorpayPayments}
                   currency={currency}
                 />
               )}

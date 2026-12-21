@@ -1,5 +1,5 @@
 import React, { useMemo } from 'react';
-import { formatErpMoney, getCombinedSalesRecords, getISTParts } from '../../../utils/erpHelpers';
+import { formatErpMoney, formatIST, getCombinedSalesRecords, getISTParts } from '../../../utils/erpHelpers';
 import { ChannelDonutChart, SlimBarsChart, SmoothWaveChart } from './ErpSvgCharts';
 
 export function ErpDashboardView({
@@ -7,6 +7,9 @@ export function ErpDashboardView({
   invoices = [],
   websiteOrders = [],
   metaAdsData = null,
+  razorpayReport = null,
+  razorpayLoading = false,
+  onRefreshRazorpay,
   currency = '₹',
   onNavigate,
   onOpenRestock
@@ -69,6 +72,71 @@ export function ErpDashboardView({
     () => [...lowOrOut].sort((a, b) => a.stock - b.stock).slice(0, 12),
     [lowOrOut]
   );
+
+  const paymentSummary = useMemo(() => {
+    const todayKey = getISTParts(new Date()).dateKey;
+    const todaySalesRecs = allSales.filter((rec) => getISTParts(rec.date).dateKey === todayKey);
+    const todaySalesTotal = todaySalesRecs.reduce((s, r) => s + Number(r.grandTotal || 0), 0);
+
+    const activeWebOrders = (websiteOrders || []).filter(
+      (o) => String(o.orderStatus || '').toLowerCase() !== 'cancelled'
+    );
+    const todayWebOrders = activeWebOrders.filter(
+      (o) => getISTParts(o.date).dateKey === todayKey
+    );
+    const todayDiscounts = todayWebOrders.reduce((s, o) => s + Number(o.discount || 0), 0);
+    const allDiscounts = activeWebOrders.reduce((s, o) => s + Number(o.discount || 0), 0);
+
+    const webRzpOrders = activeWebOrders.filter(
+      (o) =>
+        String(o.paymentMode || '').toUpperCase() !== 'COD' &&
+        String(o.paymentStatus || '').toLowerCase() === 'paid'
+    );
+    const todayWebRzp = todayWebOrders.filter(
+      (o) =>
+        String(o.paymentMode || '').toUpperCase() !== 'COD' &&
+        String(o.paymentStatus || '').toLowerCase() === 'paid'
+    );
+
+    return {
+      todayKey,
+      todaySalesTotal,
+      todaySalesCount: todaySalesRecs.length,
+      todayDiscounts,
+      allDiscounts,
+      webRzpTotal: webRzpOrders.reduce((s, o) => s + Number(o.grandTotal || 0), 0),
+      webRzpCount: webRzpOrders.length,
+      todayWebRzpTotal: todayWebRzp.reduce((s, o) => s + Number(o.grandTotal || 0), 0),
+      todayWebRzpCount: todayWebRzp.length
+    };
+  }, [allSales, websiteOrders]);
+
+  const paymentLedgerRows = useMemo(() => {
+    if (Array.isArray(razorpayReport?.payments) && razorpayReport.payments.length > 0) {
+      return razorpayReport.payments.slice(0, 12);
+    }
+    return (websiteOrders || [])
+      .filter(
+        (o) =>
+          String(o.paymentMode || '').toUpperCase() !== 'COD' &&
+          String(o.orderStatus || '').toLowerCase() !== 'cancelled'
+      )
+      .slice(0, 12)
+      .map((o) => ({
+        id: o.paymentId || o.orderNumber,
+        created_at: o.date,
+        order_number: o.orderNumber,
+        customer_name: o.customerName,
+        method: o.paymentMode || 'Razorpay',
+        status: o.paymentStatus === 'paid' ? 'captured' : o.paymentStatus,
+        subtotal: Number(o.subtotal || 0),
+        promo_code: o.promoCode || '',
+        discount: Number(o.discount || 0),
+        shipping: Number(o.shipping || 0),
+        amount: Number(o.grandTotal || 0),
+        upi_transaction_id: o.upiTransactionId || ''
+      }));
+  }, [razorpayReport, websiteOrders]);
 
   return (
     <div className="erp-view">
@@ -175,6 +243,185 @@ export function ErpDashboardView({
           >
             Open Pack &amp; Scan
           </button>
+        </div>
+      </div>
+
+      {/* Today's Collections, Live Razorpay & Offer/Discount Breakdown */}
+      <div className="erp-card" style={{ marginTop: 16 }}>
+        <div className="erp-card-header" style={{ flexWrap: 'wrap', gap: 10 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+            <h3>Today&apos;s Collections &amp; Live Razorpay Ledger ({paymentSummary.todayKey})</h3>
+            {razorpayReport?.connected && !razorpayReport?.error ? (
+              <span className="erp-badge erp-badge-success">
+                ● Razorpay {String(razorpayReport.mode || 'live').toUpperCase()} Connected
+              </span>
+            ) : (
+              <span className="erp-badge erp-badge-warning">
+                {razorpayReport?.error ? 'Razorpay Sync Retry' : 'Order Synced'}
+              </span>
+            )}
+          </div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+            {onRefreshRazorpay && (
+              <button
+                type="button"
+                className="erp-btn erp-btn-secondary erp-btn-sm"
+                disabled={razorpayLoading}
+                onClick={() => onRefreshRazorpay({ silent: false })}
+              >
+                {razorpayLoading ? 'Syncing Razorpay…' : 'Sync Razorpay Live ↻'}
+              </button>
+            )}
+            <button
+              type="button"
+              className="erp-btn erp-btn-ghost erp-btn-sm"
+              onClick={() => onNavigate('orders')}
+            >
+              Website Orders →
+            </button>
+          </div>
+        </div>
+
+        <div
+          style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(185px, 1fr))',
+            gap: 12,
+            marginBottom: 14
+          }}
+        >
+          <div style={{ padding: '12px 14px', borderRadius: 14, background: 'var(--bg-elevated)', border: '1px solid var(--border)' }}>
+            <div className="erp-hint" style={{ fontWeight: 600 }}>Today Razorpay Received</div>
+            <div style={{ fontSize: 22, fontWeight: 800, color: '#047857', marginTop: 4 }}>
+              {formatErpMoney(
+                razorpayReport?.connected && !razorpayReport?.error
+                  ? razorpayReport.todayCapturedAmount
+                  : paymentSummary.todayWebRzpTotal,
+                currency
+              )}
+            </div>
+            <div className="erp-hint">
+              {razorpayReport?.connected && !razorpayReport?.error
+                ? `${razorpayReport.todayCapturedCount || 0} captured in Razorpay today`
+                : `${paymentSummary.todayWebRzpCount} online order(s) today`}
+            </div>
+          </div>
+
+          <div style={{ padding: '12px 14px', borderRadius: 14, background: 'var(--bg-elevated)', border: '1px solid var(--border)' }}>
+            <div className="erp-hint" style={{ fontWeight: 600 }}>Today All Revenue (Web + ERP)</div>
+            <div style={{ fontSize: 22, fontWeight: 800, marginTop: 4 }}>
+              {formatErpMoney(paymentSummary.todaySalesTotal, currency)}
+            </div>
+            <div className="erp-hint">
+              {paymentSummary.todaySalesCount} order/invoice(s) today
+            </div>
+          </div>
+
+          <div style={{ padding: '12px 14px', borderRadius: 14, background: 'var(--bg-elevated)', border: '1px solid var(--border)' }}>
+            <div className="erp-hint" style={{ fontWeight: 600 }}>All-Time Razorpay Collected</div>
+            <div style={{ fontSize: 22, fontWeight: 800, marginTop: 4 }}>
+              {formatErpMoney(
+                razorpayReport?.connected && !razorpayReport?.error
+                  ? razorpayReport.totalCapturedAmount
+                  : paymentSummary.webRzpTotal,
+                currency
+              )}
+            </div>
+            <div className="erp-hint">
+              {razorpayReport?.connected && !razorpayReport?.error
+                ? `${razorpayReport.totalCapturedCount || 0} Razorpay txns • Web Orders: ${formatErpMoney(paymentSummary.webRzpTotal, currency)}`
+                : `${paymentSummary.webRzpCount} paid website order(s)`}
+            </div>
+          </div>
+
+          <div style={{ padding: '12px 14px', borderRadius: 14, background: 'var(--bg-elevated)', border: '1px solid var(--border)' }}>
+            <div className="erp-hint" style={{ fontWeight: 600 }}>Offers &amp; Discounts Given</div>
+            <div style={{ fontSize: 22, fontWeight: 800, color: 'var(--accent)', marginTop: 4 }}>
+              {formatErpMoney(paymentSummary.allDiscounts, currency)}
+            </div>
+            <div className="erp-hint">
+              Today&apos;s discounts: {formatErpMoney(paymentSummary.todayDiscounts, currency)}
+            </div>
+          </div>
+        </div>
+
+        <div className="erp-table-responsive">
+          <table className="erp-data-table">
+            <thead>
+              <tr>
+                <th>Time (IST)</th>
+                <th>Razorpay ID / Method</th>
+                <th>Order / Customer</th>
+                <th>Before Offer (Price)</th>
+                <th>Offer / Discount</th>
+                <th>Actual Razorpay Paid</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              {paymentLedgerRows.length ? (
+                paymentLedgerRows.map((p) => {
+                  const hasOffer = Number(p.discount || 0) > 0;
+                  return (
+                    <tr key={p.id}>
+                      <td className="erp-hint">{formatIST(p.created_at)}</td>
+                      <td>
+                        <div className="erp-mono" style={{ fontWeight: 700, fontSize: 12 }}>{p.id}</div>
+                        <div className="erp-hint" style={{ textTransform: 'uppercase' }}>
+                          {p.method || 'Razorpay'}
+                          {p.vpa ? ` • ${p.vpa}` : ''}
+                          {p.upi_transaction_id ? ` • UTR ${p.upi_transaction_id}` : ''}
+                        </div>
+                      </td>
+                      <td>
+                        <strong>{p.order_number || 'Direct Razorpay'}</strong>
+                        <div className="erp-hint">{p.customer_name || p.email || p.contact || '—'}</div>
+                      </td>
+                      <td>{formatErpMoney(p.subtotal || p.amount, currency)}</td>
+                      <td>
+                        {hasOffer ? (
+                          <span className="erp-badge erp-badge-success">
+                            {p.promo_code ? `${p.promo_code} ` : ''}-{formatErpMoney(p.discount, currency)}
+                          </span>
+                        ) : (
+                          <span className="erp-hint">No Offer</span>
+                        )}
+                        {Number(p.shipping || 0) > 0 && (
+                          <div className="erp-hint">+Ship {formatErpMoney(p.shipping, currency)}</div>
+                        )}
+                      </td>
+                      <td>
+                        <strong style={{ fontSize: 14, color: '#047857' }}>
+                          {formatErpMoney(p.amount, currency)}
+                        </strong>
+                      </td>
+                      <td>
+                        <span
+                          className={`erp-badge ${
+                            p.status === 'captured'
+                              ? 'erp-badge-success'
+                              : p.status === 'failed'
+                              ? 'erp-badge-danger'
+                              : 'erp-badge-warning'
+                          }`}
+                        >
+                          {p.status}
+                        </span>
+                      </td>
+                    </tr>
+                  );
+                })
+              ) : (
+                <tr>
+                  <td colSpan={7}>
+                    <div className="erp-empty-state">
+                      No online Razorpay transactions recorded yet. Click &quot;Sync Razorpay Live&quot; above to pull live payments from Razorpay.
+                    </div>
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
         </div>
       </div>
 

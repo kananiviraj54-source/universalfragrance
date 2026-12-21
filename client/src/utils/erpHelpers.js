@@ -182,7 +182,16 @@ export function getCombinedSalesRecords(invoices = [], websiteOrders = []) {
       date: r.date,
       channel: r.channel || 'Offline Store',
       orderRef: r.orderRef || '',
+      customerName: r.customerName || '',
       items: r.items || [],
+      subtotal: Number(r.subtotal || r.grandTotal || 0),
+      discount: Number(r.discountAmount || 0),
+      promoCode: '',
+      shipping: Number(r.shipping || 0),
+      paymentMode: r.paymentMode || '',
+      paymentStatus: 'paid',
+      paymentId: r.paymentRef || '',
+      upiTransactionId: r.upiTransactionId || '',
       grandTotal: Number(r.grandTotal || 0),
       source: r.recordType === 'pack_dispatch' ? 'Pack & Scan' : 'Invoice'
     }));
@@ -198,7 +207,16 @@ export function getCombinedSalesRecords(invoices = [], websiteOrders = []) {
       date: o.date,
       channel: 'Website (Live)',
       orderRef: o.orderNumber || '',
+      customerName: o.customerName || '',
       items: o.items || [],
+      subtotal: Number(o.subtotal || o.grandTotal || 0),
+      discount: Number(o.discount || 0),
+      promoCode: o.promoCode || '',
+      shipping: Number(o.shipping || 0),
+      paymentMode: o.paymentMode || 'Razorpay',
+      paymentStatus: o.paymentStatus || 'paid',
+      paymentId: o.paymentId || '',
+      upiTransactionId: o.upiTransactionId || '',
       grandTotal: Number(o.grandTotal || 0),
       source: 'Website Order'
     }));

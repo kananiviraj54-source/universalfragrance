@@ -2499,6 +2499,27 @@ Deno.serve(async (req: Request) => {
 
       if (method === 'DELETE' && route.startsWith('/admin/customers/')) {
         const id = Number(route.slice('/admin/customers/'.length));
+        const force = url.searchParams.get('force') === 'true';
+        const { data: cust } = await supabase
+          .from('customers')
+          .select('id, customer_code, name')
+          .eq('id', id)
+          .maybeSingle();
+        if (!cust) return json({ error: 'Customer not found.' }, 404);
+
+        const { data: custOrders } = await supabase
+          .from('orders')
+          .select('id, order_number, payment_status')
+          .eq('customer_id', id);
+        if ((custOrders || []).length > 0 && !force) {
+          return json(
+            {
+              error: `Protected: ${cust.name} (${cust.customer_code}) has ${custOrders!.length} order(s). Confirm removal to detach login while keeping orders intact.`
+            },
+            409
+          );
+        }
+
         await supabase.from('orders').update({ customer_id: null }).eq('customer_id', id);
         const { error, count } = await supabase
           .from('customers')
@@ -2506,6 +2527,13 @@ Deno.serve(async (req: Request) => {
           .eq('id', id);
         if (error) throw error;
         if (!count) return json({ error: 'Customer not found.' }, 404);
+        await logAdminAudit(
+          actor,
+          'CUSTOMER_DELETE',
+          'customer',
+          cust.customer_code,
+          `Removed customer login ${cust.customer_code} (${cust.name})`
+        );
         return json({ ok: true });
       }
 
@@ -2976,6 +3004,144 @@ Deno.serve(async (req: Request) => {
         }
       }
 
+      if (method === 'GET' && route === '/admin/razorpay/payments') {
+        const map = await getSettingsMap();
+        const keyId = String(map.razorpay_key_id || Deno.env.get('RAZORPAY_KEY_ID') || '').trim();
+        const keySecret = String(
+          map.razorpay_key_secret || Deno.env.get('RAZORPAY_KEY_SECRET') || ''
+        ).trim();
+
+        if (!keyId || !keySecret) {
+          return json({
+            connected: false,
+            error: 'Razorpay keys not configured.',
+            todayCapturedAmount: 0,
+            todayCapturedCount: 0,
+            totalCapturedAmount: 0,
+            totalCapturedCount: 0,
+            payments: []
+          });
+        }
+
+        try {
+          const auth = btoa(`${keyId}:${keySecret}`);
+          const count = Math.min(100, Math.max(10, Number(url.searchParams.get('count') || 50)));
+          const rzpRes = await fetch(`https://api.razorpay.com/v1/payments?count=${count}`, {
+            headers: { Authorization: `Basic ${auth}` },
+            signal: AbortSignal.timeout(9000)
+          });
+          const data = await rzpRes.json();
+          if (!rzpRes.ok) {
+            throw new Error(data?.error?.description || 'Failed to fetch Razorpay payments');
+          }
+
+          const { data: orderRows } = await supabase
+            .from('orders')
+            .select('*')
+            .order('id', { ascending: false })
+            .limit(500);
+
+          const orderByPaymentId = new Map<string, any>();
+          const orderByGatewayId = new Map<string, any>();
+          for (const o of orderRows || []) {
+            if (o.payment_id) orderByPaymentId.set(String(o.payment_id), o);
+            if (o.gateway_order_id) orderByGatewayId.set(String(o.gateway_order_id), o);
+          }
+
+          const toISTKey = (dt: Date) =>
+            new Intl.DateTimeFormat('en-CA', {
+              timeZone: 'Asia/Kolkata',
+              year: 'numeric',
+              month: '2-digit',
+              day: '2-digit'
+            }).format(dt);
+          const todayIST = toISTKey(new Date());
+
+          let todayCapturedAmount = 0;
+          let todayCapturedCount = 0;
+          let totalCapturedAmount = 0;
+          let totalCapturedCount = 0;
+
+          const payments = (data?.items || []).map((p: any) => {
+            const amount = round2(Number(p.amount || 0) / 100);
+            const createdIso = p.created_at
+              ? new Date(Number(p.created_at) * 1000).toISOString()
+              : new Date().toISOString();
+            const isCaptured = String(p.status || '').toLowerCase() === 'captured';
+            const istDate = toISTKey(new Date(createdIso));
+            if (isCaptured) {
+              totalCapturedAmount = round2(totalCapturedAmount + amount);
+              totalCapturedCount += 1;
+              if (istDate === todayIST) {
+                todayCapturedAmount = round2(todayCapturedAmount + amount);
+                todayCapturedCount += 1;
+              }
+            }
+
+            const matchedOrder =
+              orderByPaymentId.get(String(p.id)) ||
+              (p.order_id ? orderByGatewayId.get(String(p.order_id)) : null) ||
+              null;
+
+            return {
+              id: p.id,
+              gateway_order_id: p.order_id || '',
+              amount,
+              currency: p.currency || 'INR',
+              status: p.status || 'created',
+              method: p.method || 'online',
+              vpa: p.vpa || '',
+              bank: p.bank || '',
+              wallet: p.wallet || '',
+              email: p.email || '',
+              contact: p.contact || '',
+              fee: round2(Number(p.fee || 0) / 100),
+              tax: round2(Number(p.tax || 0) / 100),
+              upi_transaction_id:
+                p.acquirer_data?.upi_transaction_id ||
+                p.acquirer_data?.rrn ||
+                p.acquirer_data?.bank_transaction_id ||
+                '',
+              created_at: createdIso,
+              ist_date: istDate,
+              order_number: matchedOrder?.order_number || '',
+              customer_name: matchedOrder?.customer_name || p.notes?.customer_name || '',
+              subtotal: matchedOrder ? Number(matchedOrder.subtotal || 0) : amount,
+              promo_code: matchedOrder?.promo_code || '',
+              discount: matchedOrder ? Number(matchedOrder.discount || 0) : 0,
+              shipping: matchedOrder ? Number(matchedOrder.shipping || 0) : 0,
+              order_total: matchedOrder ? Number(matchedOrder.total || 0) : amount,
+              order_status: matchedOrder?.order_status || '',
+              invoice_number: matchedOrder?.invoice_number || ''
+            };
+          });
+
+          return json({
+            connected: true,
+            mode: keyId.startsWith('rzp_live_') ? 'live' : 'test',
+            todayDateIST: todayIST,
+            todayCapturedAmount,
+            todayCapturedCount,
+            totalCapturedAmount,
+            totalCapturedCount,
+            payments
+          });
+        } catch (err: any) {
+          return json(
+            {
+              connected: true,
+              error: err.message || 'Could not load Razorpay payments',
+              todayCapturedAmount: 0,
+              todayCapturedCount: 0,
+              totalCapturedAmount: 0,
+              totalCapturedCount: 0,
+              payments: []
+            },
+            502
+          );
+        }
+      }
+
       // ---------- ERP: STOCK, PACK & SCAN, INVOICES, ANALYTICS, LEDGER ----------
       if (method === 'GET' && route === '/admin/erp/overview') {
         const [{ data: prodRows }, { data: varRows }, { data: invRows }, { data: logRows }, { data: webOrders }, map] =
@@ -3083,8 +3249,10 @@ Deno.serve(async (req: Request) => {
           paymentMode: o.payment_method || 'UPI',
           paymentStatus: o.payment_status || 'paid',
           paymentId: o.payment_id || '',
+          gatewayOrderId: o.gateway_order_id || '',
           upiTransactionId: o.upi_transaction_id || '',
           orderStatus: o.order_status || 'placed',
+          promoCode: o.promo_code || '',
           customerName: o.customer_name || '',
           customerPhone: o.phone || '',
           customerAddress: [o.address, o.city, o.state, o.pincode].filter(Boolean).join(', '),
