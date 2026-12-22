@@ -3277,11 +3277,22 @@ Deno.serve(async (req: Request) => {
           source: 'Website Order'
         }));
 
+        let marketplaceAliases: Record<string, number> = {};
+        try {
+          if (map.marketplace_label_aliases) {
+            const parsed = JSON.parse(map.marketplace_label_aliases);
+            if (parsed && typeof parsed === 'object') marketplaceAliases = parsed;
+          }
+        } catch {
+          marketplaceAliases = {};
+        }
+
         return json({
           skus,
           invoices,
           logs: logRows || [],
           websiteOrders: mappedWebsiteOrders,
+          marketplaceAliases,
           erpSettings: {
             bizName: map.erp_biz_name || 'Universal Fragrance',
             bizAddress: map.erp_biz_address || map.store_address || '',
@@ -3626,6 +3637,234 @@ Deno.serve(async (req: Request) => {
         }
 
         return json({ ok: true, variantId, newStock });
+      }
+
+      if (method === 'PUT' && route === '/admin/erp/marketplace-aliases') {
+        const body = await readJsonBody(req);
+        const aliases = body.aliases && typeof body.aliases === 'object' ? body.aliases : {};
+        const cleanAliases: Record<string, number> = {};
+        for (const [k, v] of Object.entries(aliases)) {
+          const nk = String(k || '').trim().toLowerCase();
+          const nv = Number(v);
+          if (nk && Number.isFinite(nv) && nv > 0) cleanAliases[nk] = nv;
+        }
+        await supabase
+          .from('settings')
+          .upsert(
+            { key: 'marketplace_label_aliases', value: JSON.stringify(cleanAliases) },
+            { onConflict: 'key' }
+          );
+        await logAdminAudit(
+          actor,
+          'MARKETPLACE_ALIAS_SAVE',
+          'settings',
+          'marketplace_label_aliases',
+          `Saved ${Object.keys(cleanAliases).length} marketplace product name mapping(s)`
+        );
+        return json({ ok: true, marketplaceAliases: cleanAliases });
+      }
+
+      if (method === 'POST' && route === '/admin/erp/marketplace-deduct') {
+        const body = await readJsonBody(req);
+        const rawItems = Array.isArray(body.items) ? body.items : [];
+        const saveAliases = Array.isArray(body.saveAliases) ? body.saveAliases : [];
+        if (!rawItems.length && !saveAliases.length) {
+          return json({ error: 'Select at least one matched label or alias to sync.' }, 400);
+        }
+
+        const settingsMap = await getSettingsMap();
+        let aliasesMap: Record<string, number> = {};
+        try {
+          if (settingsMap.marketplace_label_aliases) {
+            aliasesMap = JSON.parse(settingsMap.marketplace_label_aliases) || {};
+          }
+        } catch {
+          aliasesMap = {};
+        }
+
+        let aliasesSavedCount = 0;
+        for (const al of saveAliases) {
+          const ak = String(al?.aliasKey || '').trim().toLowerCase();
+          const vid = Number(al?.variantId || 0);
+          if (ak && vid > 0) {
+            aliasesMap[ak] = vid;
+            aliasesSavedCount++;
+          }
+        }
+        if (aliasesSavedCount > 0) {
+          await supabase
+            .from('settings')
+            .upsert(
+              { key: 'marketplace_label_aliases', value: JSON.stringify(aliasesMap) },
+              { onConflict: 'key' }
+            );
+        }
+
+        const reqOrderRefs = Array.from(
+          new Set(
+            rawItems.flatMap((it: any) => {
+              const raw = String(it?.orderId || '').trim();
+              return raw ? [raw, raw.toUpperCase(), raw.toLowerCase()] : [];
+            })
+          )
+        );
+
+        const existingRefs = new Set<string>();
+        if (reqOrderRefs.length > 0) {
+          const { data: priorDispatches } = await supabase
+            .from('erp_invoices')
+            .select('order_ref, deduct_stock, record_type')
+            .in('order_ref', reqOrderRefs);
+          for (const d of priorDispatches || []) {
+            if (d.order_ref && (d.deduct_stock || d.record_type === 'pack_dispatch' || d.record_type === 'label_dispatch')) {
+              existingRefs.add(String(d.order_ref).trim().toUpperCase());
+            }
+          }
+        }
+
+        const { data: allVars } = await supabase
+          .from('product_variants')
+          .select('*, products(id, name, category, slug)');
+        const varById = new Map<number, any>();
+        for (const v of allVars || []) varById.set(Number(v.id), v);
+
+        const deducted: any[] = [];
+        const skipped: any[] = [];
+        const warnings: string[] = [];
+        const orderGroups = new Map<string, { platform: string; customerName: string; orderId: string; items: any[] }>();
+
+        for (const item of rawItems) {
+          const orderIdRaw = String(item?.orderId || '').trim();
+          const orderKey = orderIdRaw.toUpperCase();
+          const platformRaw = String(item?.platform || '').toLowerCase();
+          const channel = platformRaw === 'meesho' ? 'Meesho' : platformRaw === 'flipkart' ? 'Flipkart' : 'Marketplace';
+          const variantId = Number(item?.variantId || 0);
+          const qty = Math.max(1, parseInt(String(item?.qty || '1'), 10) || 1);
+          const customerName = String(item?.customerName || '').trim();
+          const labelTitle = String(item?.labelTitle || '').trim();
+
+          if (orderKey && existingRefs.has(orderKey)) {
+            skipped.push({ orderId: orderIdRaw, reason: 'Already deducted previously' });
+            continue;
+          }
+
+          const matched = varById.get(variantId);
+          if (!matched) {
+            skipped.push({ orderId: orderIdRaw || labelTitle, reason: 'No matching store product selected' });
+            continue;
+          }
+
+          const curStock = Number(matched.stock || 0);
+          const actualDelta = Math.min(curStock, qty);
+          const newStock = Math.max(0, curStock - qty);
+          if (curStock < qty) {
+            warnings.push(
+              `${matched.products?.name || matched.sku} (${matched.label}) had ${curStock} in stock (ordered ${qty}); clamped to 0.`
+            );
+          }
+
+          matched.stock = newStock;
+          const { error: updErr } = await supabase
+            .from('product_variants')
+            .update({ stock: newStock })
+            .eq('id', matched.id);
+          if (updErr) throw updErr;
+
+          const prodName = matched.products?.name || 'Fragrance';
+          const skuVal = matched.sku || `UF-VAR-${matched.id}`;
+          const noteParts = [channel];
+          if (orderIdRaw) noteParts.push(orderIdRaw);
+          if (customerName) noteParts.push(customerName);
+
+          await logStockMovement({
+            product_id: matched.product_id,
+            variant_id: matched.id,
+            sku: skuVal,
+            name: prodName,
+            size_label: matched.label || '',
+            movement_type: 'PACK_SCAN',
+            delta: -qty,
+            new_stock: newStock,
+            channel,
+            note: noteParts.join(' • '),
+            admin_code: actor.adminCode,
+            admin_name: actor.adminName
+          });
+
+          const groupKey = orderKey || `${channel}-${Date.now()}-${deducted.length}`;
+          if (!orderGroups.has(groupKey)) {
+            orderGroups.set(groupKey, {
+              platform: channel,
+              customerName,
+              orderId: orderIdRaw,
+              items: []
+            });
+          }
+          orderGroups.get(groupKey)!.items.push({
+            productId: matched.product_id,
+            variantId: matched.id,
+            sku: skuVal,
+            name: `${prodName} (${matched.label || ''})`,
+            qty,
+            price: Number(matched.price || 0),
+            labelTitle
+          });
+
+          deducted.push({
+            orderId: orderIdRaw,
+            platform: channel,
+            variantId: matched.id,
+            sku: skuVal,
+            productName: `${prodName} (${matched.label || ''})`,
+            qty,
+            newStock,
+            actualDelta
+          });
+        }
+
+        for (const grp of orderGroups.values()) {
+          const packCode = `LBL-${Date.now()}-${crypto.randomInt(100, 999)}`;
+          const total = grp.items.reduce(
+            (s: number, it: any) => s + Number(it.qty || 0) * Number(it.price || 0),
+            0
+          );
+          await supabase.from('erp_invoices').insert({
+            invoice_number: packCode,
+            record_type: 'label_dispatch',
+            channel: grp.platform,
+            order_ref: grp.orderId,
+            payment_mode: `${grp.platform} Label`,
+            customer_name: grp.customerName || (grp.orderId ? `${grp.platform} (${grp.orderId})` : grp.platform),
+            items_json: JSON.stringify(grp.items),
+            subtotal: total,
+            grand_total: total,
+            deduct_stock: true,
+            invoiced: false,
+            created_by_id: actor.adminCode,
+            created_by_name: actor.adminName
+          });
+        }
+
+        if (deducted.length > 0 || aliasesSavedCount > 0) {
+          await logAdminAudit(
+            actor,
+            'MARKETPLACE_LABEL_DEDUCT',
+            'stock_logs',
+            `${deducted.length}_labels`,
+            `Auto-deducted ${deducted.length} marketplace label item(s), saved ${aliasesSavedCount} name alias(es)`
+          );
+        }
+
+        return json({
+          ok: true,
+          deductedCount: deducted.length,
+          skippedCount: skipped.length,
+          aliasesSavedCount,
+          marketplaceAliases: aliasesMap,
+          deducted,
+          skipped,
+          warnings
+        });
       }
 
       if (method === 'POST' && route === '/admin/erp/invoices') {
