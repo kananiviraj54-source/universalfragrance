@@ -319,6 +319,20 @@ export function initSchema() {
       key TEXT PRIMARY KEY,
       value TEXT NOT NULL
     );
+
+    CREATE TABLE IF NOT EXISTS whatsapp_messages (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      customer_id INTEGER,
+      customer_name TEXT NOT NULL DEFAULT '',
+      phone TEXT NOT NULL,
+      order_number TEXT NOT NULL DEFAULT '',
+      template_kind TEXT NOT NULL DEFAULT 'custom',
+      message_text TEXT NOT NULL,
+      sent_via TEXT NOT NULL DEFAULT 'website_admin',
+      admin_code TEXT NOT NULL DEFAULT 'OWNER',
+      admin_name TEXT NOT NULL DEFAULT 'Store Owner',
+      created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+    );
   `);
 
   // Safe migrations for existing databases

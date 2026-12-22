@@ -4307,6 +4307,93 @@ Deno.serve(async (req: Request) => {
           });
         }
       }
+
+      // ---------- WHATSAPP MESSENGER LOG & DISPATCH ----------
+      if (method === 'GET' && route === '/admin/whatsapp-messages') {
+        const filterPhone = normalizePhone(url.searchParams.get('phone') || '');
+        const filterOrder = String(url.searchParams.get('order_number') || url.searchParams.get('orderNumber') || '').trim().toUpperCase();
+        const { data: rows, error } = await supabase
+          .from('whatsapp_messages')
+          .select('*')
+          .order('id', { ascending: false })
+          .limit(300);
+        if (error) throw error;
+        let list = rows || [];
+        if (filterPhone) {
+          list = list.filter((m: any) => normalizePhone(m.phone) === filterPhone);
+        }
+        if (filterOrder) {
+          list = list.filter((m: any) => String(m.order_number || '').trim().toUpperCase() === filterOrder);
+        }
+        return json({ messages: list });
+      }
+
+      if (method === 'POST' && route === '/admin/whatsapp-messages') {
+        const body = await readJsonBody(req);
+        const cleanPhone = normalizePhone(body.phone || '');
+        const rawPhoneDisplay = String(body.phone || '').trim() || cleanPhone;
+        const messageText = String(body.message_text || body.messageText || '').trim();
+        const customerName = String(body.customer_name || body.customerName || '').trim();
+        const orderNumber = String(body.order_number || body.orderNumber || '').trim();
+        const templateKind = String(body.template_kind || body.templateKind || 'custom').trim();
+        const sentVia = String(body.sent_via || body.sentVia || 'uf_desk').trim();
+        const customerId = body.customer_id ? Number(body.customer_id) : null;
+
+        if (!cleanPhone || cleanPhone.length < 10) {
+          return json({ error: 'Valid 10-digit WhatsApp phone number is required.' }, 400);
+        }
+        if (!messageText) {
+          return json({ error: 'Message text cannot be empty.' }, 400);
+        }
+
+        const { data: created, error } = await supabase
+          .from('whatsapp_messages')
+          .insert({
+            customer_id: customerId,
+            customer_name: customerName,
+            phone: cleanPhone || rawPhoneDisplay,
+            order_number: orderNumber,
+            template_kind: templateKind,
+            message_text: messageText,
+            sent_via: sentVia,
+            admin_code: actor.adminCode,
+            admin_name: actor.adminName
+          })
+          .select()
+          .single();
+        if (error) throw error;
+
+        const istStamp = new Intl.DateTimeFormat('en-IN', {
+          timeZone: 'Asia/Kolkata',
+          day: 'numeric',
+          month: 'short',
+          year: 'numeric',
+          hour: 'numeric',
+          minute: '2-digit'
+        }).format(new Date());
+
+        if (orderNumber) {
+          await supabase
+            .from('orders')
+            .update({
+              whatsapp_sent_at: istStamp,
+              updated_by_id: actor.adminCode,
+              updated_by_name: actor.adminName,
+              updated_at: new Date().toISOString()
+            })
+            .ilike('order_number', orderNumber);
+        }
+
+        await logAdminAudit(
+          actor,
+          'WHATSAPP_MESSAGE',
+          orderNumber ? 'order' : 'customer',
+          orderNumber || cleanPhone,
+          `WhatsApp (${sentVia}) -> ${customerName || cleanPhone}`
+        );
+
+        return json({ ok: true, message: created, orderWhatsappSentAt: istStamp }, 201);
+      }
     }
 
     return json({ error: `Route not found: ${method} ${route}` }, 404);

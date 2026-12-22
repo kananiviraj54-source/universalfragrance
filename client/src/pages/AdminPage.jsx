@@ -40,7 +40,7 @@ const VIEW_META = {
   orders: ['Website Orders & Logistics', 'Track live store orders, courier AWB & bulk dispatch status'],
   sheet: ['Order Sheet', 'Printable dispatch packing sheet for website orders'],
   customers: ['Customers', 'Customer accounts, login credentials & order history'],
-  whatsapp: ['WhatsApp Update', 'One-click WhatsApp dispatch & status messages'],
+  whatsapp: ['WhatsApp Messenger', 'Customer chat inbox, dispatch templates & sent message history'],
   catalog: ['Website Catalog (Edit)', 'Edit storefront fragrances, photos, notes, 3D colors & variants'],
   banners: ['Home Banners', 'Edit rotating homepage hero banners'],
   reels: ['Reels & Collabs', 'Manage Instagram reels & video showcase'],
@@ -64,7 +64,7 @@ const WEBSITE_NAV_ITEMS = [
   { id: 'orders', icon: '✦', label: 'Website Orders' },
   { id: 'sheet', icon: '☷', label: 'Order Sheet' },
   { id: 'customers', icon: '☺', label: 'Customers' },
-  { id: 'whatsapp', icon: '✉', label: 'WhatsApp Update' },
+  { id: 'whatsapp', icon: '✉', label: 'WhatsApp Messenger' },
   { id: 'catalog', icon: '❖', label: 'Fragrances (Catalog)' },
   { id: 'banners', icon: '▣', label: 'Home Banners' },
   { id: 'reels', icon: '▶', label: 'Reels & Collabs' },
@@ -133,6 +133,7 @@ export function AdminPage() {
   const lastRzpFetchRef = useRef(0);
   const [adminUsers, setAdminUsers] = useState([]);
   const [auditLogs, setAuditLogs] = useState([]);
+  const [whatsappMessages, setWhatsappMessages] = useState([]);
 
   // Shared interactive state across ERP tabs
   const [packSession, setPackSession] = useState([]);
@@ -196,7 +197,7 @@ export function AdminPage() {
       syncInFlightRef.current = true;
       try {
         const headers = { Authorization: `Bearer ${token}` };
-        const [prodRes, ordRes, custRes, banRes, reelRes, promoRes, erpRes, usersRes] =
+        const [prodRes, ordRes, custRes, banRes, reelRes, promoRes, erpRes, usersRes, waRes] =
           await Promise.all([
             fetch('/api/admin/products', { headers }),
             fetch('/api/admin/orders', { headers }),
@@ -205,7 +206,8 @@ export function AdminPage() {
             fetch('/api/admin/reels', { headers }),
             fetch('/api/admin/promos', { headers }),
             fetch('/api/admin/erp/overview', { headers }),
-            fetch('/api/admin/users', { headers })
+            fetch('/api/admin/users', { headers }),
+            fetch('/api/admin/whatsapp-messages', { headers })
           ]);
 
         if (prodRes.status === 401 || ordRes.status === 401 || erpRes.status === 401) {
@@ -215,7 +217,7 @@ export function AdminPage() {
           return;
         }
 
-        const [pData, oData, cData, bData, rData, prData, erpData, uData] = await Promise.all([
+        const [pData, oData, cData, bData, rData, prData, erpData, uData, waData] = await Promise.all([
           prodRes.json(),
           ordRes.json(),
           custRes.json(),
@@ -223,7 +225,8 @@ export function AdminPage() {
           reelRes.json(),
           promoRes.json(),
           erpRes.json(),
-          usersRes.ok ? usersRes.json() : Promise.resolve({})
+          usersRes.ok ? usersRes.json() : Promise.resolve({}),
+          waRes.ok ? waRes.json() : Promise.resolve({ messages: [] })
         ]);
 
         const nextOrders = oData.orders || [];
@@ -250,6 +253,7 @@ export function AdminPage() {
         if (erpData.erpSettings) setErpSettings(erpData.erpSettings);
         if (Array.isArray(uData.users)) setAdminUsers(uData.users);
         if (Array.isArray(uData.auditLogs)) setAuditLogs(uData.auditLogs);
+        if (Array.isArray(waData?.messages)) setWhatsappMessages(waData.messages);
         if (uData.currentAdmin) {
           setCurrentAdmin(uData.currentAdmin);
           sessionStorage.setItem('uf_admin_actor', JSON.stringify(uData.currentAdmin));
@@ -787,7 +791,15 @@ export function AdminPage() {
 
               {activeView === 'whatsapp' && (
                 <div className="erp-legacy-card">
-                  <WhatsAppUpdateTab orders={orders} settings={globalSettings} showToast={showToast} />
+                  <WhatsAppUpdateTab
+                    orders={orders}
+                    customers={customers}
+                    whatsappMessages={whatsappMessages}
+                    settings={globalSettings}
+                    token={token}
+                    onRefresh={handleRefreshAll}
+                    showToast={showToast}
+                  />
                 </div>
               )}
 

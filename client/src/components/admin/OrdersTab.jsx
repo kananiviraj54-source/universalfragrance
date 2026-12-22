@@ -884,12 +884,37 @@ export function OrdersTab({ orders, settings, token, onRefresh, showToast }) {
                   onClick={async () => {
                     const msg = buildWhatsAppMessage(logisticsOrder, settings, logisticsForm);
                     const digits = String(logisticsOrder.phone || '').replace(/\D/g, '');
-                    const phone = digits.length === 10 ? `91${digits}` : digits;
+                    const phone10 = digits.length > 10 ? digits.slice(-10) : digits;
+                    const phoneFull = phone10 ? `91${phone10}` : digits;
                     window.open(
-                      `https://wa.me/${phone}?text=${encodeURIComponent(msg)}`,
-                      '_blank',
-                      'noopener,noreferrer'
+                      `https://web.whatsapp.com/send?phone=${phoneFull}&text=${encodeURIComponent(msg)}`,
+                      'uf_whatsapp_messenger',
+                      'noopener'
                     );
+
+                    if (token && phone10.length >= 10) {
+                      try {
+                        await fetch('/api/admin/whatsapp-messages', {
+                          method: 'POST',
+                          headers: {
+                            'Content-Type': 'application/json',
+                            Authorization: `Bearer ${token}`
+                          },
+                          body: JSON.stringify({
+                            customer_id: logisticsOrder.customer_id || null,
+                            customer_name: logisticsOrder.customer_name || '',
+                            phone: phone10,
+                            order_number: logisticsOrder.order_number || '',
+                            template_kind: 'dispatch',
+                            message_text: msg,
+                            sent_via: 'website_admin'
+                          })
+                        });
+                      } catch {
+                        // non-blocking log
+                      }
+                    }
+
                     const stamp = new Date().toLocaleString('en-IN', {
                       day: 'numeric',
                       month: 'short',
@@ -900,14 +925,14 @@ export function OrdersTab({ orders, settings, token, onRefresh, showToast }) {
                     const updated = await patchOrder(
                       logisticsOrder.id,
                       { whatsapp_sent_at: stamp },
-                      'Marked WhatsApp update sent'
+                      'Opened WhatsApp Web & marked sent'
                     );
                     if (updated) setLogisticsOrder(updated);
                   }}
                   className="inline-flex items-center gap-1.5 px-5 py-2 rounded-full bg-emerald-700 hover:bg-emerald-600 text-white text-xs font-semibold cursor-pointer"
                 >
                   <MessageCircle className="w-3.5 h-3.5" />
-                  Open WhatsApp &amp; mark sent
+                  Send on WhatsApp Web &amp; Mark Sent
                 </button>
               </div>
             </div>

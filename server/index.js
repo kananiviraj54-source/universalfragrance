@@ -2078,6 +2078,82 @@ app.get('/api/admin/razorpay/payments', requireAdmin, async (req, res) => {
   }
 });
 
+// WhatsApp Messenger Chat Log & Dispatch
+app.get('/api/admin/whatsapp-messages', requireAdmin, (req, res) => {
+  const rawPhone = String(req.query.phone || '').replace(/\D/g, '');
+  const filterPhone = rawPhone.length > 10 ? rawPhone.slice(-10) : rawPhone;
+  const filterOrder = String(req.query.order_number || req.query.orderNumber || '').trim().toUpperCase();
+  let rows = db.prepare('SELECT * FROM whatsapp_messages ORDER BY id DESC LIMIT 300').all();
+  if (filterPhone) {
+    rows = rows.filter((m) => {
+      const d = String(m.phone || '').replace(/\D/g, '');
+      return (d.length > 10 ? d.slice(-10) : d) === filterPhone;
+    });
+  }
+  if (filterOrder) {
+    rows = rows.filter((m) => String(m.order_number || '').trim().toUpperCase() === filterOrder);
+  }
+  res.json({ messages: rows });
+});
+
+app.post('/api/admin/whatsapp-messages', requireAdmin, (req, res) => {
+  const body = req.body || {};
+  const digits = String(body.phone || '').replace(/\D/g, '');
+  const cleanPhone = digits.length > 10 ? digits.slice(-10) : digits;
+  const messageText = String(body.message_text || body.messageText || '').trim();
+  const customerName = String(body.customer_name || body.customerName || '').trim();
+  const orderNumber = String(body.order_number || body.orderNumber || '').trim();
+  const templateKind = String(body.template_kind || body.templateKind || 'custom').trim();
+  const sentVia = String(body.sent_via || body.sentVia || 'website_admin').trim();
+  const customerId = body.customer_id ? Number(body.customer_id) : null;
+
+  if (!cleanPhone || cleanPhone.length < 10) {
+    return res.status(400).json({ error: 'Valid 10-digit WhatsApp phone number is required.' });
+  }
+  if (!messageText) {
+    return res.status(400).json({ error: 'Message text cannot be empty.' });
+  }
+
+  const info = db
+    .prepare(`
+      INSERT INTO whatsapp_messages (
+        customer_id, customer_name, phone, order_number,
+        template_kind, message_text, sent_via, admin_code, admin_name
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `)
+    .run(
+      customerId,
+      customerName,
+      cleanPhone,
+      orderNumber,
+      templateKind,
+      messageText,
+      sentVia,
+      'OWNER',
+      'Store Owner'
+    );
+  const created = db.prepare('SELECT * FROM whatsapp_messages WHERE id = ?').get(info.lastInsertRowid);
+
+  const istStamp = new Intl.DateTimeFormat('en-IN', {
+    timeZone: 'Asia/Kolkata',
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit'
+  }).format(new Date());
+
+  if (orderNumber) {
+    db.prepare(`
+      UPDATE orders
+      SET whatsapp_sent_at = ?, updated_at = CURRENT_TIMESTAMP
+      WHERE UPPER(order_number) = UPPER(?)
+    `).run(istStamp, orderNumber);
+  }
+
+  res.status(201).json({ ok: true, message: created, orderWhatsappSentAt: istStamp });
+});
+
 // Production static serving (local standalone server)
 const distDir = path.join(__dirname, '..', 'client', 'dist');
 if (
