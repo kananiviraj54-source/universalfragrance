@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   CheckCircle2,
   Download,
@@ -15,10 +15,17 @@ import {
 } from 'lucide-react';
 import { CATEGORY_OPTIONS, formatINR, getCategoryLabel } from '../../utils/format';
 import {
+  CATEGORY_FIXED_SIZES,
+  applyQuickPricesToRows,
+  attachSizeSlotPhotoInRow,
+  clearSizeSlotPhotoInRow,
   createBlankBulkRow,
   downloadProductsExcel,
   matchFolderPhotosToRows,
-  parseProductsExcelFile
+  parseProductsExcelFile,
+  switchRowCategoryWithSlots,
+  toggleSizeSlotInRow,
+  updateSizeSlotFieldInRow
 } from '../../utils/excelProductTools';
 import {
   generateNotesChartDataUrl,
@@ -40,16 +47,17 @@ async function uploadSingleFile(file, token) {
 }
 
 export function BulkProductModal({ products = [], token, onClose, onSaved, showToast }) {
-  const [selectedCategory, setSelectedCategory] = useState('solid_perfume');
+  const [selectedCategory, setSelectedCategory] = useState('attar');
   const [rows, setRows] = useState([]);
   const [folderFiles, setFolderFiles] = useState([]);
   const [excelName, setExcelName] = useState('');
   const [autoNotesGlobal, setAutoNotesGlobal] = useState(true);
   const [publishing, setPublishing] = useState(false);
   const [progress, setProgress] = useState({ current: 0, total: 0, label: '' });
-  const [previewChart, setPreviewChart] = useState(null); // { title, dataUrl }
+  const [previewChart, setPreviewChart] = useState(null);
   const [exporting, setExporting] = useState(false);
   const [rowErrors, setRowErrors] = useState({});
+  const [quickPrices, setQuickPrices] = useState({});
 
   const excelInputRef = useRef(null);
   const folderInputRef = useRef(null);
@@ -73,6 +81,37 @@ export function BulkProductModal({ products = [], token, onClose, onSaved, showT
     [rows]
   );
 
+  // Determine unique fixed size columns shown in quick-pricing bar
+  const batchSizeOptions = useMemo(() => {
+    const map = new Map();
+    const fallbackList = CATEGORY_FIXED_SIZES[selectedCategory === 'all' ? 'attar' : selectedCategory] || [];
+    for (const r of rows) {
+      for (const s of r.sizeSlots || []) {
+        if (!map.has(s.sizeKey)) {
+          map.set(s.sizeKey, { sizeKey: s.sizeKey, label: s.label });
+        }
+      }
+    }
+    if (!map.size) {
+      fallbackList.forEach((s) => map.set(s.key, { sizeKey: s.key, label: s.label }));
+    }
+    return Array.from(map.values());
+  }, [rows, selectedCategory]);
+
+  useEffect(() => {
+    if (!rows.length) return;
+    setQuickPrices((prev) => {
+      const next = { ...prev };
+      const defaults = CATEGORY_FIXED_SIZES[selectedCategory] || [];
+      defaults.forEach((s) => {
+        if (next[s.key] === undefined && s.defaultPrice !== '') {
+          next[s.key] = String(s.defaultPrice);
+        }
+      });
+      return next;
+    });
+  }, [selectedCategory, rows.length]);
+
   const handleDownloadTemplate = async (mode) => {
     setExporting(true);
     try {
@@ -83,8 +122,8 @@ export function BulkProductModal({ products = [], token, onClose, onSaved, showT
       });
       showToast(
         mode === 'export'
-          ? `Exported ${existingCountInCat} product(s) to Excel`
-          : `Downloaded ${selectedCategory === 'all' ? 'All' : getCategoryLabel(selectedCategory)} Excel template`
+          ? `Exported ${existingCountInCat} product(s) with Size Photo slots`
+          : `Downloaded ${selectedCategory === 'all' ? 'Bulk' : getCategoryLabel(selectedCategory)} Smart Size-Photo Excel (.xlsx)`
       );
     } catch (err) {
       showToast(err.message || 'Could not generate Excel file');
@@ -106,7 +145,7 @@ export function BulkProductModal({ products = [], token, onClose, onSaved, showT
       setRows(matched);
       setExcelName(file.name);
       setRowErrors({});
-      showToast(`Loaded ${parsed.length} row(s) from ${file.name}`);
+      showToast(`Loaded ${parsed.length} row(s) — auto-detected active sizes cleanly!`);
     } catch (err) {
       showToast(err.message || 'Failed to read Excel file');
     }
@@ -128,15 +167,16 @@ export function BulkProductModal({ products = [], token, onClose, onSaved, showT
     if (rows.length) {
       setRows((prev) => matchFolderPhotosToRows(prev, files));
     }
-    showToast(`Loaded ${files.length} image(s) for auto-matching`);
+    showToast(`Loaded ${files.length} image(s) — matched by size (3ml/6ml/12ml/15ml) & P2–P4!`);
   };
 
   const handleAddManualRows = (count = 1) => {
     setRows((prev) => {
       const next = [...prev];
       const startNum = next.length + 1;
+      const targetCat = selectedCategory === 'all' ? 'attar' : selectedCategory;
       for (let i = 0; i < count; i += 1) {
-        next.push(createBlankBulkRow(selectedCategory, startNum + i));
+        next.push(createBlankBulkRow(targetCat, startNum + i));
       }
       return folderFiles.length ? matchFolderPhotosToRows(next, folderFiles) : next;
     });
@@ -148,14 +188,18 @@ export function BulkProductModal({ products = [], token, onClose, onSaved, showT
     );
   };
 
-  const attachPhotoToSlot = (rowKey, slotIdx, file) => {
+  const updateRowWith = (rowKey, updater) => {
+    setRows((prev) => prev.map((r) => (r.rowKey === rowKey ? updater(r) : r)));
+  };
+
+  const attachSharedPhotoToSlot = (rowKey, slotIdx, file) => {
     if (!file) return;
     const preview = URL.createObjectURL(file);
     setRows((prev) =>
       prev.map((r) => {
         if (r.rowKey !== rowKey) return r;
-        const nextFiles = [...r.photoFiles];
-        const nextPreviews = [...r.photoPreviewUrls];
+        const nextFiles = [...(r.photoFiles || [null, null, null, null])];
+        const nextPreviews = [...(r.photoPreviewUrls || ['', '', '', ''])];
         nextFiles[slotIdx] = file;
         nextPreviews[slotIdx] = preview;
         return { ...r, photoFiles: nextFiles, photoPreviewUrls: nextPreviews };
@@ -163,9 +207,15 @@ export function BulkProductModal({ products = [], token, onClose, onSaved, showT
     );
   };
 
+  const getPrimaryPreviewForRow = (row) => {
+    const activeSlots = (row.sizeSlots || []).filter((s) => s.active);
+    const primary = activeSlots.find((s) => s.isPrimary && s.photoPreviewUrl) || activeSlots.find((s) => s.photoPreviewUrl);
+    return primary?.photoPreviewUrl || row.photoPreviewUrls?.[0] || row.photoUrls?.[0] || '';
+  };
+
   const handlePreviewNotesChart = async (row) => {
     try {
-      const coverSrc = row.photoPreviewUrls?.[0] || row.photoUrls?.[0] || '';
+      const coverSrc = getPrimaryPreviewForRow(row);
       let themeHex = row.theme_color || '';
       if ((row.theme_preset || 'auto') === 'auto' && !themeHex && coverSrc) {
         const res = await extractDominantThemeHex(coverSrc).catch(() => null);
@@ -179,22 +229,59 @@ export function BulkProductModal({ products = [], token, onClose, onSaved, showT
     }
   };
 
+  const handleApplyQuickPrices = () => {
+    const cleanMap = {};
+    Object.entries(quickPrices).forEach(([k, val]) => {
+      if (val !== '' && Number(val) > 0) {
+        cleanMap[k] = Number(val);
+      }
+    });
+    if (!Object.keys(cleanMap).length) {
+      showToast('Enter at least one size ₹ price above to batch-apply.');
+      return;
+    }
+    setRows((prev) => applyQuickPricesToRows(prev, cleanMap));
+    showToast('Applied default ₹ prices to all matching active sizes.');
+  };
+
   const handlePublishAll = async () => {
     if (!activeSelectedRows.length) {
       showToast('Select at least one filled product row to publish.');
       return;
     }
 
-    // Validate before starting uploads
     const errors = {};
     for (const r of activeSelectedRows) {
-      const firstVar = r.variants?.[0];
       if (!String(r.name || '').trim()) {
         errors[r.rowKey] = 'Product Name is required';
-      } else if (!firstVar?.label || !Number(firstVar?.price)) {
-        errors[r.rowKey] = 'Size 1 Label & Price (> 0) required';
+        continue;
+      }
+      if (r.sizeSlots?.length) {
+        const activeSlots = r.sizeSlots.filter((s) => s.active);
+        if (!activeSlots.length) {
+          errors[r.rowKey] = 'Attach at least 1 size photo or enable 1 size';
+          continue;
+        }
+        const missingPrice = activeSlots.find((s) => !Number(s.price));
+        if (missingPrice) {
+          errors[r.rowKey] = `Enter ₹ price for active ${missingPrice.label}`;
+          continue;
+        }
+        const unresolvedFile = activeSlots.find(
+          (s) => s.photoInput && !s.photoFile && !s.photoUrl
+        );
+        if (unresolvedFile) {
+          errors[r.rowKey] = `Folder missing "${unresolvedFile.photoInput}" for ${unresolvedFile.label}`;
+          continue;
+        }
+      } else {
+        const firstVar = r.variants?.[0];
+        if (!firstVar?.label || !Number(firstVar?.price)) {
+          errors[r.rowKey] = 'Size 1 Label & Price (> 0) required';
+        }
       }
     }
+
     if (Object.keys(errors).length > 0) {
       setRowErrors(errors);
       showToast(`Please fix ${Object.keys(errors).length} row(s) highlighted in red.`);
@@ -219,20 +306,88 @@ export function BulkProductModal({ products = [], token, onClose, onSaved, showT
         });
 
         try {
-          // 1. Resolve & upload Photos 1..4
-          const resolvedGallery = [];
+          const uploadedByFile = new Map();
+          const ensureUploaded = async (file) => {
+            if (!file) return '';
+            if (uploadedByFile.has(file)) return uploadedByFile.get(file);
+            const url = await uploadSingleFile(file, token);
+            uploadedByFile.set(file, url);
+            return url;
+          };
+
+          const existingMatch = row.slug ? existingBySlug.get(row.slug) : null;
+          const oldVarsByLabel = new Map();
+          for (const ov of existingMatch?.variants || []) {
+            oldVarsByLabel.set(String(ov.label || '').trim().toLowerCase(), ov);
+          }
+
+          // 1. Upload active size cover photos & build clean variants
+          let cleanVariants = [];
+          let primaryCoverUrl = '';
+
+          if (row.sizeSlots?.length) {
+            const activeSlots = row.sizeSlots.filter((s) => s.active);
+            for (const slot of activeSlots) {
+              const sizeImageUrl = slot.photoFile
+                ? await ensureUploaded(slot.photoFile)
+                : slot.photoUrl || '';
+              if (!primaryCoverUrl && slot.isPrimary && sizeImageUrl) {
+                primaryCoverUrl = sizeImageUrl;
+              }
+              const oldVar = oldVarsByLabel.get(String(slot.label).trim().toLowerCase());
+              cleanVariants.push({
+                label: slot.label,
+                price: Number(slot.price) || 0,
+                compare_at_price: slot.compare_at_price ? Number(slot.compare_at_price) : null,
+                stock: Number(slot.stock) || 0,
+                sku: String(slot.sku || oldVar?.sku || '').trim(),
+                barcode: oldVar?.barcode || '',
+                image_url: sizeImageUrl
+              });
+            }
+            if (!primaryCoverUrl) {
+              primaryCoverUrl = cleanVariants.find((v) => v.image_url)?.image_url || '';
+            }
+          } else {
+            cleanVariants = (row.variants || [])
+              .filter((v) => String(v.label || '').trim() && Number(v.price) > 0)
+              .map((v) => {
+                const oldVar = oldVarsByLabel.get(String(v.label).trim().toLowerCase());
+                return {
+                  label: String(v.label).trim(),
+                  price: Number(v.price) || 0,
+                  compare_at_price: v.compare_at_price ? Number(v.compare_at_price) : null,
+                  stock: Number(v.stock) || 0,
+                  sku: String(v.sku || oldVar?.sku || '').trim(),
+                  barcode: oldVar?.barcode || '',
+                  image_url: v.image_url || ''
+                };
+              });
+          }
+
+          // 2. Upload shared gallery Photos 2..4 (and legacy Photo 1 if provided)
+          const sharedPhotos = [];
           for (let slotIdx = 0; slotIdx < 4; slotIdx += 1) {
             const localFile = row.photoFiles?.[slotIdx];
             const existingUrl = row.photoUrls?.[slotIdx];
+            if (slotIdx === 0 && primaryCoverUrl) continue;
             if (localFile) {
-              const uploaded = await uploadSingleFile(localFile, token);
-              resolvedGallery.push(uploaded);
+              const url = await ensureUploaded(localFile);
+              if (url) sharedPhotos.push(url);
             } else if (existingUrl) {
-              resolvedGallery.push(existingUrl);
+              sharedPhotos.push(existingUrl);
             }
           }
 
-          // 2. Match cover theme hex if auto
+          const resolvedGallery = [];
+          if (primaryCoverUrl) resolvedGallery.push(primaryCoverUrl);
+          for (const url of sharedPhotos) {
+            if (url && !resolvedGallery.includes(url)) {
+              resolvedGallery.push(url);
+            }
+          }
+
+          // 3. Auto-match bottle theme color
           const coverUrl = resolvedGallery[0] || '/images/serein.jpg';
           let resolvedThemeHex = row.theme_color || '';
           if ((row.theme_preset || 'auto') === 'auto' && !resolvedThemeHex && coverUrl) {
@@ -240,7 +395,7 @@ export function BulkProductModal({ products = [], token, onClose, onSaved, showT
               const sampled = await extractDominantThemeHex(coverUrl);
               if (sampled?.hex) resolvedThemeHex = sampled.hex;
             } catch {
-              // fallback silently
+              // ignore sampling error
             }
           }
           const resolvedTheme = resolveProductTheme(
@@ -248,7 +403,7 @@ export function BulkProductModal({ products = [], token, onClose, onSaved, showT
             resolvedThemeHex
           );
 
-          // 3. Auto-generate 5th Photo (HD Olfactive Notes Chart PNG)
+          // 4. Auto-generate 5th Photo (HD Olfactive Notes Chart PNG)
           let notesImageUrl = row.photo_5_url || '';
           if (autoNotesGlobal && row.autoGenerateNotesPhoto) {
             notesImageUrl = await uploadGeneratedNotesChart({
@@ -270,23 +425,10 @@ export function BulkProductModal({ products = [], token, onClose, onSaved, showT
           }
           const mainImage = finalGallery[0] || '/images/serein.jpg';
 
-          // 4. Clean variants
-          const cleanVariants = (row.variants || [])
-            .filter((v) => String(v.label || '').trim() && Number(v.price) > 0)
-            .map((v) => ({
-              label: String(v.label).trim(),
-              price: Number(v.price) || 0,
-              compare_at_price: v.compare_at_price ? Number(v.compare_at_price) : null,
-              stock: Number(v.stock) || 0,
-              sku: String(v.sku || '').trim(),
-              image_url: v.image_url || ''
-            }));
-
-          const existingMatch = row.slug ? existingBySlug.get(row.slug) : null;
           const payload = {
             name: String(row.name).trim(),
             slug: row.slug || undefined,
-            category: row.category || 'solid_perfume',
+            category: row.category || 'attar',
             short_notes:
               String(row.short_notes || '').trim() ||
               [row.top_notes, row.heart_notes].filter(Boolean).join(' · ') ||
@@ -327,7 +469,6 @@ export function BulkProductModal({ products = [], token, onClose, onSaved, showT
           if (existingMatch) updatedCount += 1;
           else createdCount += 1;
 
-          // Mark completed row unselected so user sees remaining errors cleanly if any
           updateRow(row.rowKey, { selected: false });
         } catch (err) {
           failedErrors[row.rowKey] = err.message || 'Failed to save product';
@@ -340,7 +481,7 @@ export function BulkProductModal({ products = [], token, onClose, onSaved, showT
       const failCount = Object.keys(failedErrors).length;
       if (failCount === 0) {
         showToast(
-          `Done! Created ${createdCount}, updated ${updatedCount} product(s) with Notes Charts.`
+          `Done! Created ${createdCount}, updated ${updatedCount} product(s) with size-wise photos.`
         );
         onClose();
       } else {
@@ -361,15 +502,17 @@ export function BulkProductModal({ products = [], token, onClose, onSaved, showT
           <div>
             <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#E7EDE0] text-[#E8412C] text-[10.5px] font-bold uppercase tracking-wider mb-1">
               <FileSpreadsheet className="w-3.5 h-3.5" />
-              Bulk Product Studio
+              Smart Size-Photo Bulk Studio
             </div>
             <h2 className="text-lg sm:text-xl font-extrabold text-[#1E261B]">
-              Upload Multiple Products via Excel + Photo Folder
+              1 Row Per Fragrance · Auto-Detect Active Sizes (3ml / 6ml / 12ml / 15ml)
             </h2>
             <p className="text-xs text-[#53604E] mt-0.5">
-              Download a category Excel sheet, name your folder photos{' '}
-              <code className="px-1 py-0.5 rounded bg-[#F7F5EF] font-semibold">ProductName_1.jpg.._4.jpg</code>{' '}
-              or <code className="px-1 py-0.5 rounded bg-[#F7F5EF] font-semibold">1_1.jpg.._4.jpg</code>, and Photo 5 (Notes Chart) auto-generates from your notes.
+              Fill scent details once, drop cover photos ONLY in the sizes you want (e.g.{' '}
+              <code className="px-1 py-0.5 rounded bg-[#F7F5EF] font-semibold">Blue Water_3ml.jpg</code>,{' '}
+              <code className="px-1 py-0.5 rounded bg-[#F7F5EF] font-semibold">_6ml.jpg</code>,{' '}
+              <code className="px-1 py-0.5 rounded bg-[#F7F5EF] font-semibold">_12ml.jpg</code>) + shared{' '}
+              <code className="px-1 py-0.5 rounded bg-[#F7F5EF] font-semibold">_2.._4.jpg</code> — blank sizes auto-skip!
             </p>
           </div>
           <button
@@ -389,10 +532,10 @@ export function BulkProductModal({ products = [], token, onClose, onSaved, showT
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <p className="text-xs font-extrabold uppercase tracking-wider text-[#1E261B]">
-                  Step 1 · Select Category &amp; Download Excel Sheet
+                  Step 1 · Select Category &amp; Download Smart Excel Sheet
                 </p>
                 <p className="text-[11px] text-[#53604E]">
-                  Includes pre-set bottle/balm sizes, dropdown validations, and update support for existing listings.
+                  No size-label typing needed — fixed size photo &amp; price columns appear at the end of your sheet.
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-2">
@@ -410,7 +553,7 @@ export function BulkProductModal({ products = [], token, onClose, onSaved, showT
                   disabled={exporting || existingCountInCat === 0}
                   onClick={() => handleDownloadTemplate('export')}
                   className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full border border-[#D5DEC9] bg-[#F7F5EF] hover:border-[#E8412C] text-[#1E261B] text-xs font-semibold transition-colors cursor-pointer disabled:opacity-45"
-                  title="Download existing products to fill missing notes/photos in bulk"
+                  title="Download existing products to add size photos or update prices in bulk"
                 >
                   <FileSpreadsheet className="w-3.5 h-3.5 text-[#E8412C]" />
                   Export Existing ({existingCountInCat})
@@ -449,7 +592,6 @@ export function BulkProductModal({ products = [], token, onClose, onSaved, showT
 
           {/* Step 2: Upload Filled Excel + Photo Folder */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {/* Excel Uploader */}
             <div
               onDragOver={(e) => e.preventDefault()}
               onDrop={(e) => {
@@ -497,7 +639,6 @@ export function BulkProductModal({ products = [], token, onClose, onSaved, showT
               </div>
             </div>
 
-            {/* Folder Photo Uploader */}
             <div className="rounded-2xl border-2 border-dashed border-[#D5DEC9] hover:border-[#E8412C] bg-white p-4 flex flex-col justify-between gap-3 transition-colors">
               <div>
                 <p className="text-xs font-extrabold uppercase tracking-wider text-[#1E261B]">
@@ -507,10 +648,10 @@ export function BulkProductModal({ products = [], token, onClose, onSaved, showT
                   {folderFiles.length > 0 ? (
                     <span className="inline-flex items-center gap-1 text-emerald-700 font-semibold">
                       <CheckCircle2 className="w-3.5 h-3.5" />
-                      {folderFiles.length} image(s) ready — auto-matched to Photo 1–4 slots!
+                      {folderFiles.length} image(s) ready — auto-matched to size covers &amp; P2–P4!
                     </span>
                   ) : (
-                    'Auto-detects Name_1..4, Name-1..4, or SrNo_1..4 (plus exact filenames typed in Excel).'
+                    'Matches Name_3ml.jpg, Name_6ml.jpg, Name_12ml.jpg, Name_15ml.jpg + shared Name_2.._4.jpg (or 1_3ml, 1_2...).'
                   )}
                 </p>
               </div>
@@ -559,7 +700,7 @@ export function BulkProductModal({ products = [], token, onClose, onSaved, showT
             </div>
           </div>
 
-          {/* Step 3: Options + Editable Live Preview Table */}
+          {/* Step 3: Options + Batch Pricing Bar + Editable Live Preview Table */}
           {rows.length > 0 && (
             <div className="rounded-2xl border border-[#D5DEC9] bg-white overflow-hidden">
               <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 bg-[#F7F5EF] border-b border-[#D5DEC9]">
@@ -578,7 +719,7 @@ export function BulkProductModal({ products = [], token, onClose, onSaved, showT
                     Auto-generate 5th Photo (Notes Chart PNG)
                   </label>
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-3">
                   <button
                     type="button"
                     onClick={() =>
@@ -601,17 +742,51 @@ export function BulkProductModal({ products = [], token, onClose, onSaved, showT
                 </div>
               </div>
 
+              {/* Batch Price Helper Bar for Active Sizes */}
+              {batchSizeOptions.length > 0 && (
+                <div className="px-4 py-2.5 bg-[#FCFBF7] border-b border-[#E2E8DA] flex flex-wrap items-center gap-2.5 text-xs">
+                  <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#53604E]">
+                    Quick Fill ₹ Rates:
+                  </span>
+                  {batchSizeOptions.map((sz) => (
+                    <label
+                      key={sz.sizeKey}
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white border border-[#D5DEC9]"
+                    >
+                      <span className="font-bold text-[#1E261B]">{sz.label} ₹</span>
+                      <input
+                        type="number"
+                        placeholder="Rate"
+                        value={quickPrices[sz.sizeKey] ?? ''}
+                        onChange={(e) =>
+                          setQuickPrices((prev) => ({ ...prev, [sz.sizeKey]: e.target.value }))
+                        }
+                        className="w-16 bg-transparent text-xs font-semibold text-[#1E261B] focus:outline-none"
+                      />
+                    </label>
+                  ))}
+                  <button
+                    type="button"
+                    onClick={handleApplyQuickPrices}
+                    className="px-3.5 py-1.5 rounded-full bg-[#1E261B] hover:bg-[#E8412C] text-white text-[11px] font-bold transition-colors cursor-pointer"
+                  >
+                    Apply ₹ to Active Sizes
+                  </button>
+                </div>
+              )}
+
               <div className="overflow-x-auto">
                 <table className="w-full text-left border-collapse text-xs">
                   <thead>
                     <tr className="bg-[#FCFBF7] border-b border-[#D5DEC9] text-[11px] font-bold text-[#53604E]">
                       <th className="py-2.5 pl-3 pr-2 w-8">Publish</th>
                       <th className="py-2.5 px-2 w-12">Sr#</th>
-                      <th className="py-2.5 px-2 min-w-[180px]">Product &amp; Category</th>
-                      <th className="py-2.5 px-2 min-w-[200px]">Top / Heart / Base Notes</th>
-                      <th className="py-2.5 px-2 min-w-[130px]">Size 1 Price / Stock</th>
-                      <th className="py-2.5 px-2 min-w-[215px]">Photos 1–4 (Click to Attach)</th>
-                      <th className="py-2.5 px-2 min-w-[125px]">Photo 5 (Notes)</th>
+                      <th className="py-2.5 px-2 min-w-[175px]">Product &amp; Category</th>
+                      <th className="py-2.5 px-2 min-w-[175px]">Top / Heart / Base Notes</th>
+                      <th className="py-2.5 px-2 min-w-[330px]">
+                        Size Cover Photos &amp; ₹ (Photo Uploaded = Auto Listed · Blank = Skipped)
+                      </th>
+                      <th className="py-2.5 px-2 min-w-[165px]">Shared P2–P4 &amp; P5 Chart</th>
                       <th className="py-2.5 pr-3 pl-2 w-10 text-right">Del</th>
                     </tr>
                   </thead>
@@ -619,7 +794,8 @@ export function BulkProductModal({ products = [], token, onClose, onSaved, showT
                     {rows.map((row) => {
                       const err = rowErrors[row.rowKey];
                       const isUpdate = Boolean(row.slug && existingBySlug.has(row.slug));
-                      const firstVar = row.variants?.[0] || { label: '', price: '', stock: 0 };
+                      const activeCount = (row.sizeSlots || []).filter((s) => s.active).length;
+
                       return (
                         <tr
                           key={row.rowKey}
@@ -669,7 +845,11 @@ export function BulkProductModal({ products = [], token, onClose, onSaved, showT
                             <div className="flex gap-1.5">
                               <select
                                 value={row.category}
-                                onChange={(e) => updateRow(row.rowKey, { category: e.target.value })}
+                                onChange={(e) =>
+                                  updateRowWith(row.rowKey, (r) =>
+                                    switchRowCategoryWithSlots(r, e.target.value)
+                                  )
+                                }
                                 className="flex-1 px-2 py-1 rounded border border-[#D5DEC9] bg-white text-[11px]"
                               >
                                 {CATEGORY_OPTIONS.map((opt) => (
@@ -707,64 +887,191 @@ export function BulkProductModal({ products = [], token, onClose, onSaved, showT
                               className="w-full px-2 py-1 rounded border border-[#D5DEC9] bg-white text-[11px]"
                             />
                           </td>
-                          <td className="py-2.5 px-2 align-top space-y-1">
-                            <div className="flex items-center gap-1">
-                              <input
-                                value={firstVar.label || ''}
-                                onChange={(e) => {
-                                  const next = [...(row.variants || [])];
-                                  next[0] = { ...firstVar, label: e.target.value };
-                                  updateRow(row.rowKey, { variants: next });
-                                }}
-                                placeholder="Size"
-                                className="w-14 px-1.5 py-1 rounded border border-[#D5DEC9] bg-white text-[11px]"
-                              />
-                              <input
-                                type="number"
-                                value={firstVar.price ?? ''}
-                                onChange={(e) => {
-                                  const next = [...(row.variants || [])];
-                                  next[0] = { ...firstVar, price: Number(e.target.value) || 0 };
-                                  updateRow(row.rowKey, { variants: next });
-                                }}
-                                placeholder="₹ Price"
-                                className="w-16 px-1.5 py-1 rounded border border-[#D5DEC9] bg-white text-[11px] font-bold"
-                              />
-                            </div>
-                            <div className="flex items-center gap-1 text-[10.5px] text-[#53604E]">
-                              <span>Stock:</span>
-                              <input
-                                type="number"
-                                value={firstVar.stock ?? 50}
-                                onChange={(e) => {
-                                  const next = [...(row.variants || [])];
-                                  next[0] = { ...firstVar, stock: Number(e.target.value) || 0 };
-                                  updateRow(row.rowKey, { variants: next });
-                                }}
-                                className="w-14 px-1.5 py-0.5 rounded border border-[#D5DEC9] bg-white text-[11px]"
-                              />
-                            </div>
-                            {row.variants?.length > 1 && (
-                              <p className="text-[10px] font-semibold text-[#E8412C]">
-                                +{row.variants.length - 1} more size(s) ({row.variants.slice(1).map((v) => `${v.label} ${formatINR(v.price)}`).join(', ')})
-                              </p>
+
+                          {/* Fixed Size Cover Photos & Auto-Detected Active Sizes */}
+                          <td className="py-2.5 px-2 align-top">
+                            {row.sizeSlots?.length ? (
+                              <div className="space-y-1.5">
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                                  {row.sizeSlots.map((slot) => {
+                                    const missingPrice = slot.active && !Number(slot.price);
+                                    return (
+                                      <div
+                                        key={slot.sizeKey}
+                                        className={`rounded-xl border p-1.5 flex items-center gap-2 transition-colors ${
+                                          slot.active
+                                            ? missingPrice
+                                              ? 'border-amber-400 bg-amber-50/70'
+                                              : 'border-[#9CAF88] bg-[#F7F5EF]'
+                                            : 'border-dashed border-[#D5DEC9] bg-white/60 opacity-60'
+                                        }`}
+                                      >
+                                        <div className="relative shrink-0">
+                                          <label
+                                            className={`block w-11 h-11 rounded-lg border overflow-hidden flex items-center justify-center cursor-pointer ${
+                                              slot.photoPreviewUrl
+                                                ? 'border-[#E8412C]'
+                                                : 'border-dashed border-[#D5DEC9] bg-white hover:border-[#E8412C]'
+                                            }`}
+                                            title={`Click to pick ${slot.label} cover photo`}
+                                          >
+                                            {slot.photoPreviewUrl ? (
+                                              <img
+                                                src={slot.photoPreviewUrl}
+                                                alt={slot.label}
+                                                className="w-full h-full object-cover"
+                                              />
+                                            ) : (
+                                              <ImagePlus className="w-3.5 h-3.5 text-[#53604E]" />
+                                            )}
+                                            <input
+                                              type="file"
+                                              accept="image/*"
+                                              onChange={(e) => {
+                                                const f = e.target.files?.[0];
+                                                if (f) {
+                                                  updateRowWith(row.rowKey, (r) =>
+                                                    attachSizeSlotPhotoInRow(r, slot.sizeKey, f)
+                                                  );
+                                                }
+                                                e.target.value = '';
+                                              }}
+                                              className="hidden"
+                                            />
+                                          </label>
+                                          {slot.photoPreviewUrl && (
+                                            <button
+                                              type="button"
+                                              onClick={() =>
+                                                updateRowWith(row.rowKey, (r) =>
+                                                  clearSizeSlotPhotoInRow(r, slot.sizeKey)
+                                                )
+                                              }
+                                              className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-[#1E261B] text-white text-[9px] flex items-center justify-center hover:bg-[#E8412C] cursor-pointer"
+                                              title={`Remove ${slot.label} photo`}
+                                            >
+                                              ×
+                                            </button>
+                                          )}
+                                        </div>
+
+                                        <div className="min-w-0 flex-1 space-y-1">
+                                          <div className="flex items-center justify-between gap-1">
+                                            <label className="inline-flex items-center gap-1 cursor-pointer">
+                                              <input
+                                                type="checkbox"
+                                                checked={Boolean(slot.active)}
+                                                onChange={(e) =>
+                                                  updateRowWith(row.rowKey, (r) =>
+                                                    toggleSizeSlotInRow(
+                                                      r,
+                                                      slot.sizeKey,
+                                                      e.target.checked
+                                                    )
+                                                  )
+                                                }
+                                                className="accent-[#E8412C]"
+                                              />
+                                              <span className="text-[11px] font-extrabold text-[#1E261B]">
+                                                {slot.label}
+                                              </span>
+                                            </label>
+                                            <span
+                                              className={`px-1.5 py-0.5 rounded text-[9px] font-bold ${
+                                                slot.active
+                                                  ? 'bg-emerald-100 text-emerald-800'
+                                                  : 'bg-stone-100 text-[#53604E]'
+                                              }`}
+                                            >
+                                              {slot.active ? 'List' : 'Skip'}
+                                            </span>
+                                          </div>
+                                          <div className="flex items-center gap-1">
+                                            <input
+                                              type="number"
+                                              disabled={!slot.active}
+                                              placeholder="₹"
+                                              value={slot.price ?? ''}
+                                              onChange={(e) =>
+                                                updateRowWith(row.rowKey, (r) =>
+                                                  updateSizeSlotFieldInRow(
+                                                    r,
+                                                    slot.sizeKey,
+                                                    'price',
+                                                    e.target.value === '' ? '' : Number(e.target.value)
+                                                  )
+                                                )
+                                              }
+                                              className={`w-14 px-1.5 py-0.5 rounded border text-[11px] font-bold bg-white disabled:bg-stone-100 ${
+                                                missingPrice ? 'border-amber-500' : 'border-[#D5DEC9]'
+                                              }`}
+                                            />
+                                            <input
+                                              type="number"
+                                              disabled={!slot.active}
+                                              placeholder="Qty"
+                                              value={slot.stock ?? ''}
+                                              onChange={(e) =>
+                                                updateRowWith(row.rowKey, (r) =>
+                                                  updateSizeSlotFieldInRow(
+                                                    r,
+                                                    slot.sizeKey,
+                                                    'stock',
+                                                    e.target.value === '' ? 0 : Number(e.target.value)
+                                                  )
+                                                )
+                                              }
+                                              className="w-12 px-1.5 py-0.5 rounded border border-[#D5DEC9] bg-white disabled:bg-stone-100 text-[10.5px]"
+                                            />
+                                          </div>
+                                        </div>
+                                      </div>
+                                    );
+                                  })}
+                                </div>
+                                <p className="text-[10px] font-semibold text-[#53604E]">
+                                  {activeCount > 0 ? (
+                                    <>
+                                      Active sizes ({activeCount}):{' '}
+                                      <span className="text-[#1E261B]">
+                                        {row.sizeSlots
+                                          .filter((s) => s.active)
+                                          .map((s) => `${s.label} (${formatINR(s.price)})`)
+                                          .join(' · ')}
+                                      </span>
+                                    </>
+                                  ) : (
+                                    <span className="text-amber-700">
+                                      No size photo detected yet — click a size photo or checkbox above.
+                                    </span>
+                                  )}
+                                </p>
+                              </div>
+                            ) : (
+                              <div className="space-y-1 text-[11px] text-[#53604E]">
+                                {(row.variants || []).map((v, vIdx) => (
+                                  <div key={vIdx}>
+                                    {v.label}: {formatINR(v.price)} (Qty {v.stock})
+                                  </div>
+                                ))}
+                              </div>
                             )}
                           </td>
-                          <td className="py-2.5 px-2 align-top">
-                            <div className="grid grid-cols-4 gap-1.5">
-                              {[0, 1, 2, 3].map((slotIdx) => {
+
+                          {/* Shared P2, P3, P4 + P5 AUTO Notes Chart */}
+                          <td className="py-2.5 px-2 align-top space-y-2">
+                            <div className="grid grid-cols-3 gap-1">
+                              {[1, 2, 3].map((slotIdx) => {
                                 const thumb = row.photoPreviewUrls?.[slotIdx] || '';
                                 return (
                                   <label
                                     key={slotIdx}
-                                    className={`relative h-14 rounded-lg border overflow-hidden flex flex-col items-center justify-center cursor-pointer transition-colors ${
+                                    className={`relative h-12 rounded-lg border overflow-hidden flex flex-col items-center justify-center cursor-pointer transition-colors ${
                                       thumb
-                                        ? slotIdx === 0
-                                          ? 'border-[#E8412C] ring-1 ring-[#E8412C]'
-                                          : 'border-[#D5DEC9]'
+                                        ? 'border-[#D5DEC9]'
                                         : 'border-dashed border-[#D5DEC9] bg-[#F7F5EF] hover:border-[#E8412C]'
                                     }`}
-                                    title={`Click to choose Photo ${slotIdx + 1}`}
+                                    title={`Shared Photo ${slotIdx + 1}`}
                                   >
                                     {thumb ? (
                                       <img
@@ -774,18 +1081,15 @@ export function BulkProductModal({ products = [], token, onClose, onSaved, showT
                                       />
                                     ) : (
                                       <span className="text-[9px] font-bold text-[#53604E]">
-                                        {slotIdx === 0 ? 'Cover' : `P${slotIdx + 1}`}
+                                        P{slotIdx + 1}
                                       </span>
                                     )}
-                                    <span className="absolute bottom-0.5 right-0.5 px-1 rounded bg-[#1E261B]/75 text-white text-[8px] font-bold">
-                                      {slotIdx + 1}
-                                    </span>
                                     <input
                                       type="file"
                                       accept="image/*"
                                       onChange={(e) => {
                                         const f = e.target.files?.[0];
-                                        if (f) attachPhotoToSlot(row.rowKey, slotIdx, f);
+                                        if (f) attachSharedPhotoToSlot(row.rowKey, slotIdx, f);
                                         e.target.value = '';
                                       }}
                                       className="hidden"
@@ -794,30 +1098,28 @@ export function BulkProductModal({ products = [], token, onClose, onSaved, showT
                                 );
                               })}
                             </div>
-                          </td>
-                          <td className="py-2.5 px-2 align-top space-y-1.5">
-                            <label className="inline-flex items-center gap-1.5 text-[11px] font-semibold cursor-pointer">
-                              <input
-                                type="checkbox"
-                                checked={Boolean(autoNotesGlobal && row.autoGenerateNotesPhoto)}
-                                disabled={!autoNotesGlobal}
-                                onChange={(e) =>
-                                  updateRow(row.rowKey, { autoGenerateNotesPhoto: e.target.checked })
-                                }
-                                className="accent-[#E8412C]"
-                              />
-                              <span className="px-1.5 py-0.5 rounded bg-[#E7EDE0] text-[#E8412C] text-[10px] font-bold">
-                                AUTO 5th
-                              </span>
-                            </label>
-                            <div>
+                            <div className="flex items-center justify-between gap-1.5">
+                              <label className="inline-flex items-center gap-1 text-[10.5px] font-semibold cursor-pointer">
+                                <input
+                                  type="checkbox"
+                                  checked={Boolean(autoNotesGlobal && row.autoGenerateNotesPhoto)}
+                                  disabled={!autoNotesGlobal}
+                                  onChange={(e) =>
+                                    updateRow(row.rowKey, { autoGenerateNotesPhoto: e.target.checked })
+                                  }
+                                  className="accent-[#E8412C]"
+                                />
+                                <span className="px-1.5 py-0.5 rounded bg-[#E7EDE0] text-[#E8412C] text-[9.5px] font-bold">
+                                  AUTO P5
+                                </span>
+                              </label>
                               <button
                                 type="button"
                                 onClick={() => handlePreviewNotesChart(row)}
-                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full border border-[#D5DEC9] bg-[#F7F5EF] hover:border-[#E8412C] text-[10.5px] font-semibold text-[#1E261B] cursor-pointer"
+                                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border border-[#D5DEC9] bg-[#F7F5EF] hover:border-[#E8412C] text-[10px] font-semibold text-[#1E261B] cursor-pointer"
                               >
                                 <Eye className="w-3 h-3 text-[#E8412C]" />
-                                Preview Card
+                                Notes Card
                               </button>
                             </div>
                           </td>

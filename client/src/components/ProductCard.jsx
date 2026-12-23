@@ -1,10 +1,10 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Check, GitCompare, Heart, Plus, Sparkles } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
 import { formatINR, getCategoryLabel, parseOccasions } from '../utils/format';
 
-export function ProductCard({ product }) {
+export function ProductCard({ product, preferredSize = '' }) {
   const {
     addToCart,
     toggleWishlist,
@@ -16,7 +16,22 @@ export function ProductCard({ product }) {
   const defaultIdx = variants.length > 1 && product.category === 'perfume' ? 1 : 0;
   const [selectedIdx, setSelectedIdx] = useState(defaultIdx);
 
+  useEffect(() => {
+    if (!preferredSize || !variants.length) {
+      setSelectedIdx(defaultIdx);
+      return;
+    }
+    const found = variants.findIndex(
+      (v) => String(v.label || '').trim().toLowerCase() === String(preferredSize).trim().toLowerCase()
+    );
+    setSelectedIdx(found >= 0 ? found : defaultIdx);
+  }, [preferredSize, product.id, variants, defaultIdx]);
+
   const activeVariant = variants[selectedIdx] || variants[0];
+  const cardImage = activeVariant?.image_url?.trim() || product.image_url;
+  const productUrl = activeVariant?.label
+    ? `/product/${product.slug}?size=${encodeURIComponent(activeVariant.label)}`
+    : `/product/${product.slug}`;
   const wishlisted = isWishlisted(product.id);
   const inCompare = compareIds.includes(product.id);
   const occasionList = parseOccasions(product.occasions).slice(0, 2);
@@ -26,9 +41,9 @@ export function ProductCard({ product }) {
     <article className="group rounded-3xl bg-white border border-[#E2E8DA] overflow-hidden flex flex-col hover:border-[#9CAF88] hover:shadow-md transition-all duration-300">
       {/* Image area */}
       <div className="relative aspect-[4/4.3] bg-[#F7F5EF] overflow-hidden">
-        <Link to={`/product/${product.slug}`} className="block w-full h-full">
+        <Link to={productUrl} className="block w-full h-full">
           <img
-            src={product.image_url}
+            src={cardImage}
             alt={product.name}
             className="w-full h-full object-cover object-center group-hover:scale-[1.03] transition-transform duration-500"
             loading="lazy"
@@ -83,7 +98,7 @@ export function ProductCard({ product }) {
           <p className="text-[10px] sm:text-[10.5px] font-bold tracking-[0.16em] sm:tracking-[0.18em] uppercase text-[#536B43] truncate">
             {getCategoryLabel(product.category)} · {activeVariant?.label}
           </p>
-          <Link to={`/product/${product.slug}`} className="block mt-1">
+          <Link to={productUrl} className="block mt-1">
             <h3 className="text-base sm:text-lg font-bold text-[#1E261B] group-hover:text-[#E8412C] transition-colors leading-snug">
               {product.name}
             </h3>

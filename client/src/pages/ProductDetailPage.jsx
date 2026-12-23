@@ -1,5 +1,5 @@
 import React, { Suspense, lazy, useEffect, useMemo, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
   ArrowLeft,
   Box,
@@ -45,6 +45,7 @@ function parseUnitPrice(variant) {
 
 export function ProductDetailPage() {
   const { slug } = useParams();
+  const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const {
     products,
@@ -101,12 +102,16 @@ export function ProductDetailPage() {
   useEffect(() => {
     if (product) {
       const vars = product.variants || [];
+      const sizeParam = String(searchParams.get('size') || '').trim().toLowerCase();
+      const matchedParam = sizeParam
+        ? vars.find((v) => String(v.label || '').trim().toLowerCase() === sizeParam)
+        : null;
       const defaultVar =
-        vars.length > 1 && product.category === 'perfume' ? vars[1] : vars[0];
+        matchedParam || (vars.length > 1 && product.category === 'perfume' ? vars[1] : vars[0]);
       setSelectedVariantId(defaultVar?.id || null);
       setBrowseCategory(product.category);
     }
-  }, [product]);
+  }, [product, searchParams]);
 
   // Auto-extract bottle/sticker color when product uses 'auto' theme and no custom hex
   useEffect(() => {

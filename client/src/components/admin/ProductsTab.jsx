@@ -54,9 +54,10 @@ const VARIANT_PRESETS = {
     { label: '100 ml', price: 3890, compare_at_price: '', stock: 20, sku: '', image_url: '' }
   ],
   attar: [
-    { label: '6 ml', price: 499, compare_at_price: '', stock: 60, sku: '', image_url: '' },
-    { label: '12 ml', price: 899, compare_at_price: '', stock: 45, sku: '', image_url: '' },
-    { label: '15 ml', price: 1149, compare_at_price: '', stock: 30, sku: '', image_url: '' }
+    { label: '3 ml', price: 49, compare_at_price: '', stock: 60, sku: '', image_url: '' },
+    { label: '6 ml', price: 70, compare_at_price: '', stock: 80, sku: '', image_url: '' },
+    { label: '12 ml', price: 140, compare_at_price: '', stock: 50, sku: '', image_url: '' },
+    { label: '15 ml', price: 175, compare_at_price: '', stock: 40, sku: '', image_url: '' }
   ],
   solid_perfume: [
     { label: '12 gm', price: 799, compare_at_price: '', stock: 50, sku: '', image_url: '' }

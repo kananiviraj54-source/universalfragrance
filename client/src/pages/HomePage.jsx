@@ -41,6 +41,7 @@ export function HomePage() {
   );
   const [highlightTab, setHighlightTab] = useState('all');
   const [activeOccasion, setActiveOccasion] = useState('all');
+  const [activeSize, setActiveSize] = useState('all');
   const [onlyNewArrivals, setOnlyNewArrivals] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [sortBy, setSortBy] = useState('featured');
@@ -118,6 +119,27 @@ export function HomePage() {
     return list.slice(0, 6);
   }, [products, highlightTab]);
 
+  const availableSizes = useMemo(() => {
+    const scope =
+      activeCategory === 'all'
+        ? products
+        : products.filter((p) => p.category === activeCategory);
+    const seen = new Map();
+    for (const p of scope) {
+      for (const v of p.variants || []) {
+        const lbl = String(v.label || '').trim();
+        if (!lbl) continue;
+        const k = lbl.toLowerCase();
+        if (!seen.has(k)) seen.set(k, lbl);
+      }
+    }
+    return Array.from(seen.values()).sort((a, b) => {
+      const na = parseFloat(a) || 9999;
+      const nb = parseFloat(b) || 9999;
+      return na - nb || a.localeCompare(b);
+    });
+  }, [products, activeCategory]);
+
   const filteredProducts = useMemo(() => {
     let list = [...products];
     if (activeCategory !== 'all') {
@@ -128,6 +150,12 @@ export function HomePage() {
         parseOccasions(p.occasions).some(
           (o) => o.toLowerCase() === activeOccasion.toLowerCase()
         )
+      );
+    }
+    if (activeSize !== 'all') {
+      const szKey = activeSize.trim().toLowerCase();
+      list = list.filter((p) =>
+        (p.variants || []).some((v) => String(v.label || '').trim().toLowerCase() === szKey)
       );
     }
     if (onlyNewArrivals) {
@@ -158,10 +186,11 @@ export function HomePage() {
       list.sort((a, b) => b.id - a.id);
     }
     return list;
-  }, [products, activeCategory, activeOccasion, onlyNewArrivals, searchQuery, sortBy]);
+  }, [products, activeCategory, activeOccasion, activeSize, onlyNewArrivals, searchQuery, sortBy]);
 
   const selectCategory = (cat) => {
     setActiveCategory(cat);
+    setActiveSize('all');
     setShowFullCatalog(true);
     if (cat === 'all') {
       searchParams.delete('type');
@@ -177,6 +206,7 @@ export function HomePage() {
   const resetToMinimalHome = () => {
     setSearchQuery('');
     setActiveOccasion('all');
+    setActiveSize('all');
     setOnlyNewArrivals(false);
     setActiveCategory('all');
     setShowFullCatalog(false);
@@ -423,6 +453,31 @@ export function HomePage() {
                   );
                 })}
               </div>
+
+              {availableSizes.length > 1 && (
+                <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1 sm:flex-wrap sm:pb-0">
+                  <span className="shrink-0 whitespace-nowrap text-[10.5px] font-bold uppercase tracking-[0.16em] text-[#53604E] mr-1">
+                    Bottle Size:
+                  </span>
+                  {['all', ...availableSizes].map((sz) => {
+                    const active = activeSize === sz;
+                    return (
+                      <button
+                        key={sz}
+                        type="button"
+                        onClick={() => setActiveSize(sz)}
+                        className={`shrink-0 whitespace-nowrap px-3 py-1 rounded-full text-[11px] font-semibold border transition-colors cursor-pointer ${
+                          active
+                            ? 'bg-[#1E261B] text-white border-[#1E261B]'
+                            : 'bg-white text-[#53604E] border-[#D5DEC9] hover:text-[#1E261B]'
+                        }`}
+                      >
+                        {sz === 'all' ? 'All Sizes' : sz}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
             </div>
 
             {filteredProducts.length === 0 ? (
@@ -436,6 +491,7 @@ export function HomePage() {
                   onClick={() => {
                     setSearchQuery('');
                     setActiveOccasion('all');
+                    setActiveSize('all');
                     setOnlyNewArrivals(false);
                     selectCategory('all');
                   }}
@@ -448,14 +504,17 @@ export function HomePage() {
               <HorizontalScrollRail
                 ariaLabel="Collection products"
                 gapClass="gap-4 sm:gap-5"
-                resetKey={`${activeCategory}-${activeOccasion}-${onlyNewArrivals}-${sortBy}`}
+                resetKey={`${activeCategory}-${activeOccasion}-${activeSize}-${onlyNewArrivals}-${sortBy}`}
               >
                 {filteredProducts.map((product) => (
                   <div
                     key={product.id}
                     className="shrink-0 snap-start w-[68vw] max-w-[235px] sm:w-[258px] sm:max-w-none lg:w-[272px]"
                   >
-                    <ProductCard product={product} />
+                    <ProductCard
+                      product={product}
+                      preferredSize={activeSize !== 'all' ? activeSize : ''}
+                    />
                   </div>
                 ))}
               </HorizontalScrollRail>
