@@ -176,6 +176,26 @@
     box-shadow: none !important;
     border: none !important;
     background: #ffffff !important;
+    color: #000000 !important;
+  }
+  #uf-invoice-print-root *,
+  #uf-a4-print-root .uf-a4-sticker * {
+    color: #000000 !important;
+    border-color: #222222 !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+  #uf-invoice-print-root th,
+  #uf-invoice-print-root td {
+    font-weight: 600 !important;
+  }
+  #uf-a4-print-root .uf-a4-sticker p,
+  #uf-a4-print-root .uf-a4-sticker span {
+    font-weight: 700 !important;
+  }
+  #uf-a4-print-root .uf-a4-sticker .bg-\[\#1E261B\] {
+    background: #000000 !important;
+    color: #ffffff !important;
   }
   #uf-a4-print-root {
     position: static !important;

@@ -332,7 +332,7 @@ export function ErpPrintArea({ printJob, erpSettings = {} }) {
             </tbody>
           </table>
 
-          <div style={{ maxWidth: 300, marginLeft: 'auto', fontSize: 13 }}>
+          <div style={{ maxWidth: 300, marginLeft: 'auto', fontSize: 13, color: '#000000', fontWeight: 500 }}>
             <div className="erp-summary-row">
               <span>Subtotal:</span>
               <span>{formatErpMoney(gst.subtotal, cur)}</span>
@@ -345,7 +345,7 @@ export function ErpPrintArea({ printJob, erpSettings = {} }) {
               <span>Shipping / COD:</span>
               <span>{formatErpMoney(gst.shipping, cur)}</span>
             </div>
-            <div className="erp-summary-row" style={{ borderTop: '1px solid #ddd', paddingTop: 4 }}>
+            <div className="erp-summary-row" style={{ borderTop: '1.2px solid #222222', paddingTop: 4, fontWeight: 600 }}>
               <span>Taxable Value:</span>
               <span>{formatErpMoney(taxableVal, cur)}</span>
             </div>
@@ -359,14 +359,14 @@ export function ErpPrintArea({ printJob, erpSettings = {} }) {
             </div>
             <div
               className="erp-summary-row grand"
-              style={{ color: '#111', borderTop: '2px solid #111', paddingTop: 6 }}
+              style={{ color: '#000000', borderTop: '2px solid #000000', paddingTop: 6, fontWeight: 800 }}
             >
               <span>Grand Total:</span>
               <span>{formatErpMoney(inv.grandTotal || gst.grandTotal, cur)}</span>
             </div>
           </div>
 
-          <p style={{ marginTop: 28, fontSize: 11, color: '#555', textAlign: 'center' }}>
+          <p style={{ marginTop: 28, fontSize: 11.5, fontWeight: 600, color: '#000000', textAlign: 'center' }}>
             Thank you for your fragrance order! Payment Mode: {inv.paymentMode}
             {inv.upiTransactionId ? ` • UPI Txn ID: ${inv.upiTransactionId}` : ''}
           </p>

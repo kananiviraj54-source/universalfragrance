@@ -1461,26 +1461,48 @@
 @media print {
   .no-print,
   .erp-no-print { display: none !important; }
-  .erp-print-only { display: block !important; }
+  .erp-print-only {
+    display: block !important;
+    color: #000000 !important;
+    background: #ffffff !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+  .erp-print-only * {
+    color: #000000 !important;
+    border-color: #222222 !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+  .erp-scope,
   .erp-page-bg,
   .erp-shell,
   .erp-main-wrap {
     height: auto !important;
+    min-height: 0 !important;
     overflow: visible !important;
+    background: #ffffff !important;
+    color: #000000 !important;
+    box-shadow: none !important;
+    border: none !important;
+    padding: 0 !important;
+    margin: 0 !important;
   }
-  body { background: #ffffff !important; color: #111111 !important; }
+  body { background: #ffffff !important; color: #000000 !important; }
 
   .erp-print-invoice {
     max-width: 800px;
     margin: 0 auto;
-    padding: 20px;
-    font-family: 'Outfit', sans-serif;
-    color: #111;
+    padding: 18px;
+    font-family: 'Segoe UI', 'Outfit', Arial, sans-serif;
+    color: #000000 !important;
+    font-weight: 500;
+    line-height: 1.45;
   }
   .erp-print-inv-header {
     display: flex;
     justify-content: space-between;
-    border-bottom: 2px solid #111;
+    border-bottom: 2px solid #000000;
     padding-bottom: 14px;
     margin-bottom: 18px;
   }
@@ -1491,12 +1513,19 @@
   }
   .erp-print-inv-table th,
   .erp-print-inv-table td {
-    border-bottom: 1px solid #ddd;
+    border-bottom: 1.2px solid #222222 !important;
     padding: 8px 6px;
     text-align: left;
     font-size: 13px;
+    color: #000000 !important;
+    font-weight: 500;
   }
-  .erp-print-inv-table th { background: #f5f5f5; }
+  .erp-print-inv-table th {
+    background: #EFEFEF !important;
+    border-top: 1.5px solid #000000 !important;
+    border-bottom: 1.5px solid #000000 !important;
+    font-weight: 700 !important;
+  }
   .erp-print-labels-sheet {
     display: grid;
     grid-template-columns: repeat(3, 1fr);
@@ -1504,12 +1533,23 @@
     padding: 10px;
   }
   .erp-print-label-box {
-    border: 1px dashed #999;
+    border: 1.5px dashed #222222 !important;
     padding: 10px;
     text-align: center;
     page-break-inside: avoid;
     border-radius: 4px;
+    background: #ffffff !important;
   }
-  .erp-print-label-box h4 { font-size: 12px; margin-bottom: 4px; }
-  .erp-print-label-box p { font-size: 10px; color: #444; margin-bottom: 6px; }
+  .erp-print-label-box h4 {
+    font-size: 12.5px;
+    font-weight: 800 !important;
+    color: #000000 !important;
+    margin-bottom: 4px;
+  }
+  .erp-print-label-box p {
+    font-size: 10.5px;
+    font-weight: 700 !important;
+    color: #000000 !important;
+    margin-bottom: 6px;
+  }
 }

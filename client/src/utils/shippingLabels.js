@@ -8,7 +8,7 @@ export async function generateBrandQrDataUrl(settings) {
     width: 240,
     margin: 1,
     color: {
-      dark: '#1E261B',
+      dark: '#000000',
       light: '#FFFFFF'
     }
   });
@@ -114,8 +114,8 @@ export async function buildA4LabelsHtmlDocument(orders, settings) {
         <title>A4 Compact 8-Up Shipping Labels (${orders.length} orders) — Universal Fragrance</title>
         <style>
           @page { size: A4 portrait; margin: 5mm; }
-          * { box-sizing: border-box; }
-          body { margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; color: #1E261B; background: #fff; }
+          * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+          body { margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; color: #000000; background: #fff; }
           .sheet {
             width: 200mm;
             height: 285mm;
@@ -128,7 +128,7 @@ export async function buildA4LabelsHtmlDocument(orders, settings) {
           }
           .sheet:last-child { page-break-after: auto; }
           .sticker {
-            border: 1px dashed #8A8177;
+            border: 1.2px dashed #333333;
             border-radius: 6px;
             padding: 6px 8px;
             display: flex;
@@ -136,36 +136,36 @@ export async function buildA4LabelsHtmlDocument(orders, settings) {
             justify-content: space-between;
             overflow: hidden;
           }
-          .sticker-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 6px; border-bottom: 1.2px solid #1E261B; padding-bottom: 3px; }
-          .brand-title { font-size: 10.5px; font-weight: 800; letter-spacing: 0.08em; }
-          .brand-sub { font-size: 8px; color: #5C534A; margin-top: 1px; }
-          .pay-box { border: 1.5px solid #1E261B; border-radius: 4px; padding: 2px 6px; font-size: 9px; font-weight: 800; white-space: nowrap; }
-          .pay-cod { background: #F7F5EF; color: #E8412C; border-color: #E8412C; }
-          .pay-prepaid { background: #1E261B; color: #FFFFFF; }
-          .deliver-box { padding: 4px 0; border-bottom: 1px solid #D5DEC9; }
+          .sticker-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 6px; border-bottom: 1.4px solid #000000; padding-bottom: 3px; }
+          .brand-title { font-size: 10.5px; font-weight: 800; letter-spacing: 0.08em; color: #000000; }
+          .brand-sub { font-size: 8px; font-weight: 600; color: #000000; margin-top: 1px; }
+          .pay-box { border: 1.6px solid #000000; border-radius: 4px; padding: 2px 6px; font-size: 9px; font-weight: 800; white-space: nowrap; }
+          .pay-cod { background: #FFFFFF; color: #000000; border-color: #000000; }
+          .pay-prepaid { background: #000000; color: #FFFFFF; }
+          .deliver-box { padding: 4px 0; border-bottom: 1px solid #333333; }
           .deliver-head { display: flex; justify-content: space-between; align-items: center; }
-          .deliver-label { font-size: 7.5px; font-weight: 800; letter-spacing: 0.14em; color: #E8412C; }
-          .order-num { font-family: monospace; font-size: 8.5px; font-weight: 700; }
-          .cust-name { font-size: 11px; font-weight: 800; margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+          .deliver-label { font-size: 7.5px; font-weight: 800; letter-spacing: 0.14em; color: #000000; }
+          .order-num { font-family: monospace; font-size: 8.5px; font-weight: 800; color: #000000; }
+          .cust-name { font-size: 11px; font-weight: 800; margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #000000; }
           .mono { font-family: monospace; font-weight: 700; }
-          .cust-addr { font-size: 9.8px; font-weight: 700; line-height: 1.26; margin-top: 1px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-          .invoice-split { display: grid; grid-template-columns: 7fr 5fr; gap: 6px; padding: 4px 0; border-bottom: 1px solid #D5DEC9; align-items: stretch; }
-          .inv-col { font-size: 7.8px; line-height: 1.25; }
-          .inv-head { display: flex; justify-content: space-between; font-size: 6.8px; font-weight: 700; color: #53604E; margin-bottom: 1px; }
+          .cust-addr { font-size: 9.8px; font-weight: 700; line-height: 1.26; margin-top: 1px; color: #000000; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+          .invoice-split { display: grid; grid-template-columns: 7fr 5fr; gap: 6px; padding: 4px 0; border-bottom: 1px solid #333333; align-items: stretch; }
+          .inv-col { font-size: 7.8px; line-height: 1.25; color: #000000; font-weight: 600; }
+          .inv-head { display: flex; justify-content: space-between; font-size: 7px; font-weight: 800; color: #000000; margin-bottom: 1px; }
           .inv-row { display: flex; justify-content: space-between; gap: 4px; }
           .inv-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-          .inv-price { font-weight: 600; white-space: nowrap; }
-          .inv-more { font-size: 7px; color: #53604E; }
-          .inv-total { display: flex; justify-content: space-between; border-top: 1px solid #E2E8DA; margin-top: 2px; padding-top: 2px; font-weight: 800; }
-          .courier-space { border: 1px dashed #B8AFA4; border-radius: 4px; background: #F7F5EF; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; font-size: 6.8px; font-weight: 700; color: #8A8177; padding: 3px; min-height: 36px; }
+          .inv-price { font-weight: 700; white-space: nowrap; }
+          .inv-more { font-size: 7px; font-weight: 700; color: #000000; }
+          .inv-total { display: flex; justify-content: space-between; border-top: 1.2px solid #000000; margin-top: 2px; padding-top: 2px; font-weight: 800; color: #000000; }
+          .courier-space { border: 1.2px dashed #444444; border-radius: 4px; background: #FFFFFF; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; font-size: 6.8px; font-weight: 700; color: #222222; padding: 3px; min-height: 36px; }
           .sticker-footer { padding-top: 3px; display: flex; align-items: center; justify-content: space-between; gap: 6px; }
           .thank-block { flex: 1; min-width: 0; }
-          .thank-title { font-size: 7.5px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.1em; color: #E8412C; }
-          .thank-text { font-size: 7.6px; line-height: 1.2; color: #344030; margin-top: 1px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-          .social-line { font-size: 7.2px; font-weight: 700; color: #1E261B; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+          .thank-title { font-size: 7.5px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.1em; color: #000000; }
+          .thank-text { font-size: 7.6px; font-weight: 600; line-height: 1.2; color: #000000; margin-top: 1px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+          .social-line { font-size: 7.2px; font-weight: 700; color: #000000; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
           .qr-block { text-align: center; flex-shrink: 0; }
-          .qr-img { width: 38px; height: 38px; display: block; border: 1px solid #D5DEC9; border-radius: 3px; }
-          .qr-caption { font-size: 6px; font-weight: 700; margin-top: 1px; text-transform: uppercase; }
+          .qr-img { width: 38px; height: 38px; display: block; border: 1px solid #333333; border-radius: 3px; }
+          .qr-caption { font-size: 6px; font-weight: 800; color: #000000; margin-top: 1px; text-transform: uppercase; }
         </style>
       </head>
       <body onload="window.print()">
