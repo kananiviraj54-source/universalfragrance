@@ -101,7 +101,7 @@ export function BoxBuilder() {
 
   return (
     <section id="box" className="bg-[#9CAF88]/22 py-14 sm:py-18 border-y border-[#9CAF88]/40">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div className="w-full max-w-[1760px] mx-auto px-4 sm:px-6 lg:px-10 xl:px-14">
         <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 mb-8">
           <div>
             <p className="eyebrow mb-2">FEATURED COMBO · CUSTOMIZE 2 TO 6 ITEMS</p>

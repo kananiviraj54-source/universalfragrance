@@ -79,7 +79,7 @@ export function HeroCarousel({ onSelectCategory }) {
         </div>
       ))}
 
-      <div className="relative z-20 max-w-7xl mx-auto px-4 min-[380px]:px-6 sm:px-14 lg:px-20 h-full flex items-center justify-between gap-8">
+      <div className="relative z-20 w-full max-w-[1760px] mx-auto px-4 min-[380px]:px-6 sm:px-8 lg:px-10 xl:px-14 h-full flex items-center justify-between gap-8">
         <div className="max-w-xl space-y-3.5 sm:space-y-4">
           {current.eyebrow && (
             <p className="inline-flex items-center gap-1.5 px-3 sm:px-3.5 py-1 rounded-full bg-white/95 border border-[#D5DEC9] text-[#536B43] text-[10px] sm:text-[10.5px] font-bold tracking-[0.2em] sm:tracking-[0.22em] uppercase shadow-2xs">
@@ -87,7 +87,7 @@ export function HeroCarousel({ onSelectCategory }) {
               {current.eyebrow}
             </p>
           )}
-          <h1 className="font-crest text-[34px] min-[390px]:text-[38px] sm:text-[54px] lg:text-[60px] font-bold tracking-tight text-[#1E261B] leading-[1.03]">
+          <h1 className="font-crest text-[34px] min-[390px]:text-[38px] sm:text-[54px] lg:text-[62px] font-bold tracking-tight text-[#1E261B] leading-[1.03]">
             {current.title}
           </h1>
           {current.subtitle && (
@@ -115,19 +115,58 @@ export function HeroCarousel({ onSelectCategory }) {
             </button>
           </div>
 
-          <div className="pt-1 flex flex-wrap items-center gap-2 sm:gap-3 text-[11px] font-semibold text-[#344030]">
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/85 border border-[#D5DEC9]">
+          <div className="pt-1 flex flex-wrap items-center gap-2 sm:gap-2.5 text-[11px] font-semibold text-[#344030]">
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/88 border border-[#D5DEC9]">
               <span className="w-1.5 h-1.5 rounded-full bg-[#16a34a]" />
               Small-Batch Perfumes &amp; Pure Attar
             </span>
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/85 border border-[#D5DEC9]">
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/88 border border-[#D5DEC9]">
               {codEnabled ? 'COD & UPI Accepted' : 'Razorpay UPI & Cards'}
             </span>
           </div>
+
+          {slides.length > 1 && (
+            <div className="pt-2 flex items-center gap-2.5">
+              <div className="inline-flex items-center gap-2 bg-white/82 backdrop-blur-xs px-3 py-1.5 rounded-full border border-[#D5DEC9]">
+                <span className="text-[11px] font-bold text-[#1E261B] tabular-nums">
+                  {String(index + 1).padStart(2, '0')} — {String(slides.length).padStart(2, '0')}
+                </span>
+                <div className="flex items-center gap-1.5">
+                  {slides.map((s, idx) => (
+                    <button
+                      key={s.id}
+                      type="button"
+                      onClick={() => setIndex(idx)}
+                      aria-label={`Go to slide ${idx + 1}`}
+                      className={`h-2 rounded-full transition-all cursor-pointer ${
+                        idx === index ? 'w-5 bg-[#E8412C]' : 'w-2 bg-[#1E261B]/25 hover:bg-[#1E261B]/45'
+                      }`}
+                    />
+                  ))}
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIndex((prev) => (prev - 1 + slides.length) % slides.length)}
+                className="w-8 h-8 rounded-full bg-white/90 border border-[#D5DEC9] flex items-center justify-center text-[#1E261B] hover:border-[#E8412C] hover:text-[#E8412C] shadow-2xs transition-colors cursor-pointer"
+                aria-label="Previous slide"
+              >
+                <ChevronLeft className="w-4 h-4" />
+              </button>
+              <button
+                type="button"
+                onClick={() => setIndex((prev) => (prev + 1) % slides.length)}
+                className="w-8 h-8 rounded-full bg-white/90 border border-[#D5DEC9] flex items-center justify-center text-[#1E261B] hover:border-[#E8412C] hover:text-[#E8412C] shadow-2xs transition-colors cursor-pointer"
+                aria-label="Next slide"
+              >
+                <ChevronRight className="w-4 h-4" />
+              </button>
+            </div>
+          )}
         </div>
 
-        {/* Floating Trust Highlight Card (Nestora-inspired, clean on desktop without crowding mobile photos) */}
-        <div className="hidden lg:flex flex-col gap-3 self-end mb-10 rounded-3xl bg-white/94 border border-[#D5DEC9] p-4 shadow-lg max-w-[248px]">
+        {/* Floating Trust Highlight Card (Nestora-inspired, anchored right on wide screens) */}
+        <div className="hidden lg:flex flex-col gap-3 self-end mb-10 rounded-3xl bg-white/94 border border-[#D5DEC9] p-4 shadow-lg max-w-[260px]">
           <div className="flex items-start gap-3">
             <span className="w-8 h-8 rounded-xl bg-[#E7EDE0] border border-[#9CAF88]/45 flex items-center justify-center shrink-0">
               <Truck className="w-4 h-4 text-[#536B43]" />
@@ -150,46 +189,6 @@ export function HeroCarousel({ onSelectCategory }) {
           </div>
         </div>
       </div>
-
-      {slides.length > 1 && (
-        <>
-          <button
-            type="button"
-            onClick={() => setIndex((prev) => (prev - 1 + slides.length) % slides.length)}
-            className="hidden sm:flex absolute left-4 top-1/2 -translate-y-1/2 z-20 w-10 h-10 rounded-full bg-white/85 backdrop-blur-xs border border-[#D5DEC9] items-center justify-center text-[#1E261B] hover:bg-white shadow-sm transition-colors cursor-pointer"
-            aria-label="Previous slide"
-          >
-            <ChevronLeft className="w-5 h-5" />
-          </button>
-          <button
-            type="button"
-            onClick={() => setIndex((prev) => (prev + 1) % slides.length)}
-            className="hidden sm:flex absolute right-4 top-1/2 -translate-y-1/2 z-20 w-10 h-10 rounded-full bg-white/85 backdrop-blur-xs border border-[#D5DEC9] items-center justify-center text-[#1E261B] hover:bg-white shadow-sm transition-colors cursor-pointer"
-            aria-label="Next slide"
-          >
-            <ChevronRight className="w-5 h-5" />
-          </button>
-
-          <div className="absolute bottom-4 sm:bottom-5 left-4 min-[380px]:left-6 sm:left-1/2 sm:-translate-x-1/2 z-20 flex items-center gap-2.5 bg-white/75 backdrop-blur-xs px-3 py-1.5 rounded-full border border-[#D5DEC9]/80">
-            <span className="text-[10.5px] font-bold text-[#1E261B] tabular-nums">
-              {String(index + 1).padStart(2, '0')} / {String(slides.length).padStart(2, '0')}
-            </span>
-            <div className="flex items-center gap-1.5">
-              {slides.map((s, idx) => (
-                <button
-                  key={s.id}
-                  type="button"
-                  onClick={() => setIndex(idx)}
-                  aria-label={`Go to slide ${idx + 1}`}
-                  className={`h-2 rounded-full transition-all cursor-pointer ${
-                    idx === index ? 'w-6 bg-[#E8412C]' : 'w-2 bg-[#1E261B]/25 hover:bg-[#1E261B]/45'
-                  }`}
-                />
-              ))}
-            </div>
-          </div>
-        </>
-      )}
     </section>
   );
 }

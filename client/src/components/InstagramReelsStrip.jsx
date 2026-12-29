@@ -58,7 +58,7 @@ export function InstagramReelsStrip({
           : 'pt-6 overflow-hidden'
       }
     >
-      <div className={variant === 'home' ? 'max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mb-7' : 'mb-5'}>
+      <div className={variant === 'home' ? 'w-full max-w-[1760px] mx-auto px-4 sm:px-6 lg:px-10 xl:px-14 mb-7' : 'mb-5'}>
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
           <div>
             <p
@@ -104,7 +104,7 @@ export function InstagramReelsStrip({
 
       {/* Continuous Looping Horizontal Reels Track or Empty Real Studio Callout */}
       {!hasReels ? (
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div className="w-full max-w-[1760px] mx-auto px-4 sm:px-6 lg:px-10 xl:px-14">
           <div
             style={{ borderColor: t.border, backgroundColor: t.cardBg }}
             className="rounded-3xl border p-8 sm:p-10 flex flex-col md:flex-row items-center justify-between gap-6 shadow-xs"
@@ -138,7 +138,7 @@ export function InstagramReelsStrip({
         </div>
       ) : (
         <div className="relative w-full overflow-hidden">
-          <div className={useMarquee ? 'animate-uf-reels gap-4 px-4' : 'max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-wrap justify-center gap-5'}>
+          <div className={useMarquee ? 'animate-uf-reels gap-4 px-4' : 'w-full max-w-[1760px] mx-auto px-4 sm:px-6 lg:px-10 xl:px-14 flex flex-wrap items-stretch justify-start gap-5'}>
             {trackItems.map((reel, idx) => (
               <div
                 key={`${reel.id}-${idx}`}
@@ -210,6 +210,48 @@ export function InstagramReelsStrip({
                 </div>
               </div>
             ))}
+            {variant === 'home' && !useMarquee && (
+              <div
+                style={{ borderColor: t.border, backgroundColor: t.cardBg }}
+                className="flex-1 min-w-[260px] rounded-3xl border p-6 sm:p-8 flex flex-col justify-between gap-6 shadow-xs"
+              >
+                <div className="space-y-3">
+                  <div className="w-11 h-11 rounded-2xl bg-[#1E261B] text-white flex items-center justify-center">
+                    <Instagram className="w-5 h-5 text-[#E7EDE0]" />
+                  </div>
+                  <div>
+                    <p className="text-[10.5px] font-bold uppercase tracking-[0.2em] text-[#536B43]">
+                      COMMUNITY &amp; BEHIND THE SCENES
+                    </p>
+                    <h4 className="font-crest text-2xl sm:text-3xl font-bold text-[#1E261B] mt-1">
+                      Watch live unboxing &amp; blending reels on {instaHandle}
+                    </h4>
+                  </div>
+                  <p className="text-xs sm:text-sm text-[#53604E] leading-relaxed max-w-xl">
+                    Discover daily fragrance pairing tips, real customer unboxing videos, and limited small-batch bottle pours straight from our studio.
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-3">
+                  <a
+                    href={instaUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#E8412C] hover:bg-[#C93320] text-white text-xs font-bold transition-colors"
+                  >
+                    <Instagram className="w-4 h-4" />
+                    Follow {instaHandle}
+                    <ArrowUpRight className="w-4 h-4" />
+                  </a>
+                  <Link
+                    to="/compare"
+                    className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full border border-[#D5DEC9] bg-white hover:border-[#1E261B] text-xs font-bold text-[#1E261B] transition-colors"
+                  >
+                    Compare Top Scents →
+                  </Link>
+                </div>
+              </div>
+            )}
           </div>
         </div>
       )}

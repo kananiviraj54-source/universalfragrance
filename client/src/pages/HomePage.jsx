@@ -96,7 +96,7 @@ export function HomePage() {
         const b = String(p.badge || '').toLowerCase();
         return p.featured || b.includes('bestseller') || b.includes('new') || b.includes('signature');
       });
-      if (scored.length >= 6) {
+      if (scored.length >= 8) {
         const picks = [];
         const seen = new Set();
         for (const cat of ['perfume', 'attar', 'solid_perfume', 'car_freshener']) {
@@ -107,16 +107,16 @@ export function HomePage() {
           }
         }
         for (const p of scored) {
-          if (picks.length >= 6) break;
+          if (picks.length >= 8) break;
           if (!seen.has(p.id)) {
             picks.push(p);
             seen.add(p.id);
           }
         }
-        return picks.slice(0, 6);
+        return picks.slice(0, 8);
       }
     }
-    return list.slice(0, 6);
+    return list.slice(0, 8);
   }, [products, highlightTab]);
 
   const availableSizes = useMemo(() => {
@@ -223,8 +223,8 @@ export function HomePage() {
 
       {/* Immediate Trust & Craftsmanship Bar (Forma-inspired placement directly under Hero) */}
       <section className="bg-white border-b border-[#D5DEC9] py-4 sm:py-5">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex overflow-x-auto snap-x snap-mandatory gap-3.5 sm:gap-5 pb-0.5 no-scrollbar lg:grid lg:grid-cols-4 lg:gap-6 lg:overflow-visible">
-          <div className="shrink-0 w-[68vw] max-w-[250px] sm:w-[240px] lg:w-auto snap-start flex items-center gap-3 px-3.5 py-2.5 rounded-2xl bg-[#FCFBF7] border border-[#E9EEE3]">
+        <div className="w-full max-w-[1760px] mx-auto px-4 sm:px-6 lg:px-10 xl:px-14 flex overflow-x-auto snap-x snap-mandatory gap-3.5 sm:gap-5 pb-0.5 no-scrollbar lg:grid lg:grid-cols-4 lg:gap-5 xl:gap-6 lg:overflow-visible">
+          <div className="shrink-0 w-[68vw] max-w-[250px] sm:w-[240px] lg:w-full lg:max-w-none snap-start flex items-center gap-3 px-4 py-3 rounded-2xl bg-[#FCFBF7] border border-[#E9EEE3]">
             <div className="w-9 h-9 rounded-xl bg-[#9CAF88]/25 border border-[#9CAF88]/50 flex items-center justify-center shrink-0">
               <Sparkles className="w-4 h-4 text-[#536B43]" />
             </div>
@@ -234,7 +234,7 @@ export function HomePage() {
             </div>
           </div>
 
-          <div className="shrink-0 w-[68vw] max-w-[250px] sm:w-[240px] lg:w-auto snap-start flex items-center gap-3 px-3.5 py-2.5 rounded-2xl bg-[#FCFBF7] border border-[#E9EEE3]">
+          <div className="shrink-0 w-[68vw] max-w-[250px] sm:w-[240px] lg:w-full lg:max-w-none snap-start flex items-center gap-3 px-4 py-3 rounded-2xl bg-[#FCFBF7] border border-[#E9EEE3]">
             <div className="w-9 h-9 rounded-xl bg-[#9CAF88]/25 border border-[#9CAF88]/50 flex items-center justify-center shrink-0">
               <Droplets className="w-4 h-4 text-[#536B43]" />
             </div>
@@ -244,7 +244,7 @@ export function HomePage() {
             </div>
           </div>
 
-          <div className="shrink-0 w-[68vw] max-w-[250px] sm:w-[240px] lg:w-auto snap-start flex items-center gap-3 px-3.5 py-2.5 rounded-2xl bg-[#FCFBF7] border border-[#E9EEE3]">
+          <div className="shrink-0 w-[68vw] max-w-[250px] sm:w-[240px] lg:w-full lg:max-w-none snap-start flex items-center gap-3 px-4 py-3 rounded-2xl bg-[#FCFBF7] border border-[#E9EEE3]">
             <div className="w-9 h-9 rounded-xl bg-[#9CAF88]/25 border border-[#9CAF88]/50 flex items-center justify-center shrink-0">
               <ShieldCheck className="w-4 h-4 text-[#536B43]" />
             </div>
@@ -254,7 +254,7 @@ export function HomePage() {
             </div>
           </div>
 
-          <div className="shrink-0 w-[68vw] max-w-[250px] sm:w-[240px] lg:w-auto snap-start flex items-center gap-3 px-3.5 py-2.5 rounded-2xl bg-[#FCFBF7] border border-[#E9EEE3]">
+          <div className="shrink-0 w-[68vw] max-w-[250px] sm:w-[240px] lg:w-full lg:max-w-none snap-start flex items-center gap-3 px-4 py-3 rounded-2xl bg-[#FCFBF7] border border-[#E9EEE3]">
             <div className="w-9 h-9 rounded-xl bg-[#E8412C]/12 border border-[#E8412C]/30 flex items-center justify-center shrink-0">
               <Truck className="w-4 h-4 text-[#E8412C]" />
             </div>
@@ -270,65 +270,72 @@ export function HomePage() {
         </div>
       </section>
 
-      {/* Section 1: Minimal 4-Category Rotating Photo Showcase */}
-      <section id="shop" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-10 sm:pt-14 pb-10">
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-7">
-          <div>
-            <p className="eyebrow mb-1.5">EXPLORE BY CATEGORY</p>
-            <h2 className="font-crest text-3xl sm:text-4xl font-bold tracking-tight text-[#1E261B]">
+      {/* Section 1: Kinfolk-Style Left Title + Right 4 Arched Collection Cards (Full-Screen Grid) */}
+      <section id="shop" className="w-full max-w-[1760px] mx-auto px-4 sm:px-6 lg:px-10 xl:px-14 pt-10 sm:pt-14 pb-10">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 xl:gap-10 items-center">
+          <div className="lg:col-span-3 space-y-4">
+            <div className="flex items-center gap-3">
+              <p className="eyebrow whitespace-nowrap">SHOP BY CATEGORY</p>
+              <span className="h-[1px] flex-1 bg-[#9CAF88]/55 max-w-[70px]" aria-hidden="true" />
+            </div>
+
+            <h2 className="font-crest text-3xl sm:text-4xl xl:text-[44px] font-bold tracking-tight text-[#1E261B] leading-[1.06]">
               Four signature collections
             </h2>
-            <p className="text-xs sm:text-sm text-[#53604E] mt-1">
-              Tap any collection card to view every scent in that range ({products.length} total scents).
+
+            <p className="text-xs sm:text-sm text-[#53604E] leading-relaxed max-w-xs">
+              Explore all {products.length} blends across perfumes, alcohol-free 6 ml attar, solid balms &amp; car diffusers.
             </p>
+
+            <div className="flex flex-wrap items-center gap-2.5 pt-1">
+              {isCatalogExpanded ? (
+                <button
+                  type="button"
+                  onClick={resetToMinimalHome}
+                  className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full border border-[#D5DEC9] bg-white hover:border-[#1E261B] text-xs font-bold text-[#1E261B] transition-colors cursor-pointer"
+                >
+                  <ArrowLeft className="w-3.5 h-3.5" />
+                  Minimal Home View
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => selectCategory('all')}
+                  className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-full bg-[#E8412C] hover:bg-[#C93320] text-white text-xs font-bold transition-colors cursor-pointer shadow-2xs"
+                >
+                  <LayoutGrid className="w-3.5 h-3.5" />
+                  Explore All {products.length} Scents
+                </button>
+              )}
+              <Link
+                to="/compare"
+                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full border border-[#D5DEC9] bg-white hover:border-[#E8412C] text-xs font-bold text-[#1E261B] transition-colors"
+              >
+                <GitCompare className="w-3.5 h-3.5 text-[#E8412C]" />
+                Compare
+              </Link>
+            </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5">
-            {isCatalogExpanded ? (
-              <button
-                type="button"
-                onClick={resetToMinimalHome}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full border border-[#D5DEC9] bg-white hover:border-[#1E261B] text-xs font-bold text-[#1E261B] transition-colors cursor-pointer"
-              >
-                <ArrowLeft className="w-3.5 h-3.5" />
-                Minimal Home View
-              </button>
+          <div className="lg:col-span-9 min-w-0">
+            {loading ? (
+              <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 xl:gap-5">
+                {Array.from({ length: 4 }).map((_, i) => (
+                  <div
+                    key={i}
+                    className="h-80 rounded-t-[110px] rounded-b-3xl bg-[#F7F5EF] animate-pulse border border-[#E2E8DA]"
+                  />
+                ))}
+              </div>
             ) : (
-              <button
-                type="button"
-                onClick={() => selectCategory('all')}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#E8412C] hover:bg-[#C93320] text-white text-xs font-bold transition-colors cursor-pointer"
-              >
-                <LayoutGrid className="w-3.5 h-3.5" />
-                View All {products.length} Scents
-              </button>
+              <CategoryShowcaseGrid products={products} onSelectCategory={selectCategory} />
             )}
-            <Link
-              to="/compare"
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full border border-[#D5DEC9] bg-[#F7F5EF] hover:border-[#E8412C] text-xs font-bold text-[#1E261B] transition-colors"
-            >
-              <GitCompare className="w-3.5 h-3.5 text-[#E8412C]" />
-              Compare Scents
-            </Link>
           </div>
         </div>
-
-        {loading ? (
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
-            {Array.from({ length: 4 }).map((_, i) => (
-              <div
-                key={i}
-                className="h-80 rounded-3xl bg-[#F7F5EF] animate-pulse border border-[#E2E8DA]"
-              />
-            ))}
-          </div>
-        ) : (
-          <CategoryShowcaseGrid products={products} onSelectCategory={selectCategory} />
-        )}
       </section>
 
-      {/* Section 2: Minimal Curated Highlights (max 6 / 3 rows on mobile) OR Expanded Filterable Catalog */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-16 sm:pb-20 pt-6">
+      {/* Section 2: Minimal Curated Highlights OR Expanded Filterable Catalog */}
+      <section className="w-full max-w-[1760px] mx-auto px-4 sm:px-6 lg:px-10 xl:px-14 pb-16 sm:pb-20 pt-6">
         {!isCatalogExpanded ? (
           <div className="space-y-7">
             <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 border-t border-[#E2E8DA] pt-10">
@@ -580,7 +587,7 @@ export function HomePage() {
 
       {/* Boutique Brand Craft & Store Promise Footer Strip */}
       <section className="bg-[#FCFBF7] py-10 sm:py-12 border-b border-[#D5DEC9]">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
+        <div className="w-full max-w-[1760px] mx-auto px-4 sm:px-6 lg:px-10 xl:px-14 flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
           <div className="max-w-2xl">
             <p className="eyebrow mb-1.5">HANDCRAFTED IN SMALL BATCHES</p>
             <h2 className="font-crest text-2xl sm:text-3xl font-bold text-[#1E261B]">
@@ -598,7 +605,7 @@ export function HomePage() {
               Compare Scent Notes →
             </Link>
             <Link
-              to="/track-order"
+              to="/track"
               className="px-5 py-2.5 rounded-full bg-[#1E261B] hover:bg-[#E8412C] text-white text-xs font-bold transition-colors"
             >
               Track Your Order
