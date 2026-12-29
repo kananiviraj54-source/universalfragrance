@@ -571,8 +571,12 @@ export function WhatsAppUpdateTab({
                     {m.message_text}
                   </pre>
                   <div className="flex items-center justify-end gap-1 mt-1 text-[10px] text-[#53604E]">
-                    <span>{m.admin_name || m.admin_code || 'Owner'}</span>
-                    <span>•</span>
+                    {(m.admin_name || m.admin_code) && (
+                      <>
+                        <span>{m.admin_name || m.admin_code}</span>
+                        <span>•</span>
+                      </>
+                    )}
                     <span>{formatMsgTime(m.created_at)}</span>
                     <CheckCheck className="w-3 h-3 text-emerald-700" />
                   </div>

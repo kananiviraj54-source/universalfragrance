@@ -21,6 +21,7 @@ import { ErpMetaAdsView } from '../components/admin/erp/ErpMetaAdsView';
 import { ErpLabelsView } from '../components/admin/erp/ErpLabelsView';
 import { ErpLogsView } from '../components/admin/erp/ErpLogsView';
 import { ErpTeamAuditView } from '../components/admin/erp/ErpTeamAuditView';
+import { useAdminActivityTracker } from '../utils/adminActivityTracker';
 import { ErpBackupSettingsView } from '../components/admin/erp/ErpBackupSettingsView';
 import {
   ErpPrintArea,
@@ -82,9 +83,9 @@ export function AdminPage() {
   const [currentAdmin, setCurrentAdmin] = useState(() => {
     try {
       const saved = sessionStorage.getItem('uf_admin_actor');
-      return saved ? JSON.parse(saved) : { adminCode: 'OWNER', adminName: 'Store Owner', adminRole: 'owner' };
+      return saved ? JSON.parse(saved) : { adminCode: '', adminName: '', adminRole: '' };
     } catch {
-      return { adminCode: 'OWNER', adminName: 'Store Owner', adminRole: 'owner' };
+      return { adminCode: '', adminName: '', adminRole: '' };
     }
   });
   const [autoRefresh, setAutoRefresh] = useState(true);
@@ -133,6 +134,7 @@ export function AdminPage() {
   const lastRzpFetchRef = useRef(0);
   const [adminUsers, setAdminUsers] = useState([]);
   const [auditLogs, setAuditLogs] = useState([]);
+  const [activitySessions, setActivitySessions] = useState([]);
   const [whatsappMessages, setWhatsappMessages] = useState([]);
 
   // Shared interactive state across ERP tabs
@@ -197,8 +199,9 @@ export function AdminPage() {
       syncInFlightRef.current = true;
       try {
         const headers = { Authorization: `Bearer ${token}` };
-        const [prodRes, ordRes, custRes, banRes, reelRes, promoRes, erpRes, usersRes, waRes] =
+        const [meRes, prodRes, ordRes, custRes, banRes, reelRes, promoRes, erpRes, waRes] =
           await Promise.all([
+            fetch('/api/admin/me', { headers }),
             fetch('/api/admin/products', { headers }),
             fetch('/api/admin/orders', { headers }),
             fetch('/api/admin/customers', { headers }),
@@ -206,18 +209,19 @@ export function AdminPage() {
             fetch('/api/admin/reels', { headers }),
             fetch('/api/admin/promos', { headers }),
             fetch('/api/admin/erp/overview', { headers }),
-            fetch('/api/admin/users', { headers }),
             fetch('/api/admin/whatsapp-messages', { headers })
           ]);
 
-        if (prodRes.status === 401 || ordRes.status === 401 || erpRes.status === 401) {
+        if (meRes.status === 401 || prodRes.status === 401 || ordRes.status === 401 || erpRes.status === 401) {
           sessionStorage.removeItem('uf_admin_token');
           sessionStorage.removeItem('uf_admin_actor');
+          setCurrentAdmin({ adminCode: '', adminName: '', adminRole: '' });
           setToken('');
           return;
         }
 
-        const [pData, oData, cData, bData, rData, prData, erpData, uData, waData] = await Promise.all([
+        const [meData, pData, oData, cData, bData, rData, prData, erpData, waData] = await Promise.all([
+          meRes.ok ? meRes.json() : Promise.resolve({}),
           prodRes.json(),
           ordRes.json(),
           custRes.json(),
@@ -225,9 +229,23 @@ export function AdminPage() {
           reelRes.json(),
           promoRes.json(),
           erpRes.json(),
-          usersRes.ok ? usersRes.json() : Promise.resolve({}),
           waRes.ok ? waRes.json() : Promise.resolve({ messages: [] })
         ]);
+
+        const verifiedActor = meData?.admin || currentAdmin;
+        if (meData?.admin) {
+          setCurrentAdmin(meData.admin);
+          sessionStorage.setItem('uf_admin_actor', JSON.stringify(meData.admin));
+        }
+
+        const ownerAllowed = String(verifiedActor?.adminRole || '').toLowerCase() === 'owner';
+        let uData = {};
+        if (ownerAllowed) {
+          const usersRes = await fetch('/api/admin/users', { headers });
+          if (usersRes.ok) {
+            uData = await usersRes.json();
+          }
+        }
 
         const nextOrders = oData.orders || [];
         if (
@@ -251,13 +269,20 @@ export function AdminPage() {
         setStockLogs(erpData.logs || []);
         setWebsiteOrdersErp(erpData.websiteOrders || []);
         if (erpData.erpSettings) setErpSettings(erpData.erpSettings);
-        if (Array.isArray(uData.users)) setAdminUsers(uData.users);
-        if (Array.isArray(uData.auditLogs)) setAuditLogs(uData.auditLogs);
-        if (Array.isArray(waData?.messages)) setWhatsappMessages(waData.messages);
-        if (uData.currentAdmin) {
-          setCurrentAdmin(uData.currentAdmin);
-          sessionStorage.setItem('uf_admin_actor', JSON.stringify(uData.currentAdmin));
+        if (ownerAllowed) {
+          if (Array.isArray(uData.users)) setAdminUsers(uData.users);
+          if (Array.isArray(uData.auditLogs)) setAuditLogs(uData.auditLogs);
+          if (Array.isArray(uData.activitySessions)) setActivitySessions(uData.activitySessions);
+          if (uData.currentAdmin) {
+            setCurrentAdmin(uData.currentAdmin);
+            sessionStorage.setItem('uf_admin_actor', JSON.stringify(uData.currentAdmin));
+          }
+        } else {
+          setAdminUsers([]);
+          setAuditLogs([]);
+          setActivitySessions([]);
         }
+        if (Array.isArray(waData?.messages)) setWhatsappMessages(waData.messages);
 
         const orderArrived =
           silent &&
@@ -375,10 +400,31 @@ export function AdminPage() {
     }
   };
 
+  const isOwner = Boolean(token) && String(currentAdmin?.adminRole || '').toLowerCase() === 'owner';
+
+  useEffect(() => {
+    if (!isOwner && activeView === 'team_audit') {
+      setActiveView('dashboard');
+    }
+  }, [isOwner, activeView]);
+
+  useAdminActivityTracker({
+    token,
+    adminCode: currentAdmin?.adminCode || '',
+    workspace: 'website_admin',
+    moduleKey: activeView,
+    moduleLabel: VIEW_META[activeView]?.[0] || activeView,
+    sourceApp: 'website_admin'
+  });
+
   const handleLogout = () => {
     sessionStorage.removeItem('uf_admin_token');
     sessionStorage.removeItem('uf_admin_actor');
     prevOrderCountRef.current = null;
+    setAdminUsers([]);
+    setAuditLogs([]);
+    setActivitySessions([]);
+    setCurrentAdmin({ adminCode: '', adminName: '', adminRole: '' });
     setToken('');
   };
 
@@ -484,7 +530,7 @@ export function AdminPage() {
               ))}
 
               <div className="erp-nav-section-label">Website Storefront</div>
-              {WEBSITE_NAV_ITEMS.map((item) => (
+              {WEBSITE_NAV_ITEMS.filter((item) => item.id !== 'team_audit' || isOwner).map((item) => (
                 <button
                   key={item.id}
                   type="button"
@@ -719,10 +765,11 @@ export function AdminPage() {
                 />
               )}
 
-              {activeView === 'team_audit' && (
+              {isOwner && activeView === 'team_audit' && (
                 <ErpTeamAuditView
                   adminUsers={adminUsers}
                   auditLogs={auditLogs}
+                  activitySessions={activitySessions}
                   currentAdmin={currentAdmin}
                   token={token}
                   onRefresh={handleRefreshAll}
@@ -741,7 +788,7 @@ export function AdminPage() {
                 />
               )}
 
-              {activeView === 'logs' && <ErpLogsView logs={stockLogs} />}
+              {activeView === 'logs' && <ErpLogsView logs={stockLogs} isOwner={isOwner} />}
 
               {activeView === 'settings' && (
                 <ErpBackupSettingsView

@@ -1098,7 +1098,32 @@ app.post('/api/admin/login', (req, res) => {
     return res.status(401).json({ error: 'Invalid admin password.' });
   }
   const token = createAdminToken();
-  res.json({ token });
+  res.json({
+    token,
+    admin: {
+      adminCode: 'OWNER',
+      adminName: 'Store Owner',
+      adminRole: 'owner'
+    }
+  });
+});
+
+app.get('/api/admin/me', requireAdmin, (_req, res) => {
+  res.json({
+    admin: {
+      adminCode: 'OWNER',
+      adminName: 'Store Owner',
+      adminRole: 'owner'
+    }
+  });
+});
+
+app.post('/api/admin/activity/ping', requireAdmin, (_req, res) => {
+  res.json({ ok: true });
+});
+
+app.post('/api/admin/activity/event', requireAdmin, (_req, res) => {
+  res.json({ ok: true });
 });
 
 app.get('/api/admin/products', requireAdmin, (_req, res) => {
