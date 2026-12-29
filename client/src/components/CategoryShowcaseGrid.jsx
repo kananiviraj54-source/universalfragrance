@@ -108,43 +108,45 @@ function CategoryRotatingCard({ categoryKey, cardIndex, items, onSelect }) {
         </span>
       </div>
 
-      {/* Middle: True Cross-Fading Layered Photo Stage */}
-      <div className="relative aspect-[4/4.3] w-full bg-[#F7F5EF] overflow-hidden">
-        {visibleSlides.map((slide) => {
-          const isActive = slide.idx === activeIdx;
-          const isPrev = slide.idx === prevIdx && total > 1;
-          return (
-            <img
-              key={slide.uid}
-              src={slide.image}
-              alt={`${CATEGORY_LABELS[categoryKey]} — ${slide.title}`}
-              loading={isActive && cardIndex < 2 ? 'eager' : 'lazy'}
-              decoding="async"
-              className={`absolute inset-0 w-full h-full object-cover object-center transition-all duration-1000 ease-in-out will-change-[opacity,transform] ${
-                isActive
-                  ? 'opacity-100 scale-100 group-hover:scale-[1.04] z-10'
-                  : isPrev
-                  ? 'opacity-0 scale-[1.03] z-[5] pointer-events-none'
-                  : 'opacity-0 scale-100 z-0 pointer-events-none'
-              }`}
-            />
-          );
-        })}
-
-        {total > 1 && (
-          <div className="absolute bottom-2.5 left-1/2 -translate-x-1/2 z-20 flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#1E261B]/45 backdrop-blur-xs">
-            {slides.slice(0, 6).map((_, idx) => (
-              <span
-                key={idx}
-                className={`h-1.5 rounded-full transition-all duration-500 ease-out ${
-                  activeIdx % Math.min(total, 6) === idx
-                    ? 'w-4 bg-white'
-                    : 'w-1.5 bg-white/45'
+      {/* Middle: Boutique Botanical Arch Photo Frame */}
+      <div className="px-3 pt-3 bg-white">
+        <div className="relative aspect-[4/4.25] w-full rounded-t-[56px] rounded-b-2xl bg-[#F7F5EF] border border-[#E9EEE3] overflow-hidden">
+          {visibleSlides.map((slide) => {
+            const isActive = slide.idx === activeIdx;
+            const isPrev = slide.idx === prevIdx && total > 1;
+            return (
+              <img
+                key={slide.uid}
+                src={slide.image}
+                alt={`${CATEGORY_LABELS[categoryKey]} — ${slide.title}`}
+                loading={isActive && cardIndex < 2 ? 'eager' : 'lazy'}
+                decoding="async"
+                className={`absolute inset-0 w-full h-full object-cover object-center transition-all duration-1000 ease-in-out will-change-[opacity,transform] ${
+                  isActive
+                    ? 'opacity-100 scale-100 group-hover:scale-[1.04] z-10'
+                    : isPrev
+                    ? 'opacity-0 scale-[1.03] z-[5] pointer-events-none'
+                    : 'opacity-0 scale-100 z-0 pointer-events-none'
                 }`}
               />
-            ))}
-          </div>
-        )}
+            );
+          })}
+
+          {total > 1 && (
+            <div className="absolute bottom-2.5 left-1/2 -translate-x-1/2 z-20 flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#1E261B]/45 backdrop-blur-xs">
+              {slides.slice(0, 6).map((_, idx) => (
+                <span
+                  key={idx}
+                  className={`h-1.5 rounded-full transition-all duration-500 ease-out ${
+                    activeIdx % Math.min(total, 6) === idx
+                      ? 'w-4 bg-white'
+                      : 'w-1.5 bg-white/45'
+                  }`}
+                />
+              ))}
+            </div>
+          )}
+        </div>
       </div>
 
       {/* Bottom: Smoothly Revealing Product Title */}

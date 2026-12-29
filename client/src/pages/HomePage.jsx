@@ -221,12 +221,61 @@ export function HomePage() {
     <main>
       <HeroCarousel onSelectCategory={selectCategory} />
 
+      {/* Immediate Trust & Craftsmanship Bar (Forma-inspired placement directly under Hero) */}
+      <section className="bg-white border-b border-[#D5DEC9] py-4 sm:py-5">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex overflow-x-auto snap-x snap-mandatory gap-3.5 sm:gap-5 pb-0.5 no-scrollbar lg:grid lg:grid-cols-4 lg:gap-6 lg:overflow-visible">
+          <div className="shrink-0 w-[68vw] max-w-[250px] sm:w-[240px] lg:w-auto snap-start flex items-center gap-3 px-3.5 py-2.5 rounded-2xl bg-[#FCFBF7] border border-[#E9EEE3]">
+            <div className="w-9 h-9 rounded-xl bg-[#9CAF88]/25 border border-[#9CAF88]/50 flex items-center justify-center shrink-0">
+              <Sparkles className="w-4 h-4 text-[#536B43]" />
+            </div>
+            <div className="min-w-0">
+              <h3 className="text-xs sm:text-[13px] font-bold text-[#1E261B] truncate">8–12h Lasting Oils</h3>
+              <p className="text-[11px] text-[#53604E] truncate">High-concentration EDP blends</p>
+            </div>
+          </div>
+
+          <div className="shrink-0 w-[68vw] max-w-[250px] sm:w-[240px] lg:w-auto snap-start flex items-center gap-3 px-3.5 py-2.5 rounded-2xl bg-[#FCFBF7] border border-[#E9EEE3]">
+            <div className="w-9 h-9 rounded-xl bg-[#9CAF88]/25 border border-[#9CAF88]/50 flex items-center justify-center shrink-0">
+              <Droplets className="w-4 h-4 text-[#536B43]" />
+            </div>
+            <div className="min-w-0">
+              <h3 className="text-xs sm:text-[13px] font-bold text-[#1E261B] truncate">100% Alcohol-Free Attar</h3>
+              <p className="text-[11px] text-[#53604E] truncate">Pure 6 ml glass roll-on bottles</p>
+            </div>
+          </div>
+
+          <div className="shrink-0 w-[68vw] max-w-[250px] sm:w-[240px] lg:w-auto snap-start flex items-center gap-3 px-3.5 py-2.5 rounded-2xl bg-[#FCFBF7] border border-[#E9EEE3]">
+            <div className="w-9 h-9 rounded-xl bg-[#9CAF88]/25 border border-[#9CAF88]/50 flex items-center justify-center shrink-0">
+              <ShieldCheck className="w-4 h-4 text-[#536B43]" />
+            </div>
+            <div className="min-w-0">
+              <h3 className="text-xs sm:text-[13px] font-bold text-[#1E261B] truncate">Small-Batch Craft</h3>
+              <p className="text-[11px] text-[#53604E] truncate">Solid balms &amp; car diffusers</p>
+            </div>
+          </div>
+
+          <div className="shrink-0 w-[68vw] max-w-[250px] sm:w-[240px] lg:w-auto snap-start flex items-center gap-3 px-3.5 py-2.5 rounded-2xl bg-[#FCFBF7] border border-[#E9EEE3]">
+            <div className="w-9 h-9 rounded-xl bg-[#E8412C]/12 border border-[#E8412C]/30 flex items-center justify-center shrink-0">
+              <Truck className="w-4 h-4 text-[#E8412C]" />
+            </div>
+            <div className="min-w-0">
+              <h3 className="text-xs sm:text-[13px] font-bold text-[#1E261B] truncate">
+                Free Ship ₹{Number(settings?.free_shipping_threshold || 1999).toLocaleString('en-IN')}+
+              </h3>
+              <p className="text-[11px] text-[#53604E] truncate">
+                {settings?.cod_enabled !== false ? 'Pan-India COD & Razorpay UPI' : 'Live Courier Tracking · UPI'}
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+
       {/* Section 1: Minimal 4-Category Rotating Photo Showcase */}
-      <section id="shop" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-14 sm:pt-18 pb-10">
+      <section id="shop" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-10 sm:pt-14 pb-10">
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-7">
           <div>
             <p className="eyebrow mb-1.5">EXPLORE BY CATEGORY</p>
-            <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[#1E261B]">
+            <h2 className="font-crest text-3xl sm:text-4xl font-bold tracking-tight text-[#1E261B]">
               Four signature collections
             </h2>
             <p className="text-xs sm:text-sm text-[#53604E] mt-1">
@@ -285,7 +334,7 @@ export function HomePage() {
             <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 border-t border-[#E2E8DA] pt-10">
               <div>
                 <p className="eyebrow mb-1.5">CURATED HIGHLIGHTS</p>
-                <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[#1E261B]">
+                <h2 className="font-crest text-3xl sm:text-4xl font-bold tracking-tight text-[#1E261B]">
                   Bestsellers &amp; New Arrivals
                 </h2>
                 <p className="text-xs sm:text-sm text-[#53604E] mt-1">
@@ -529,55 +578,31 @@ export function HomePage() {
       {/* Instagram Reels & Creator Collabs Marketing Highlight */}
       <InstagramReelsStrip variant="home" />
 
-      {/* Craftsmanship Strip */}
-      <section className="bg-white py-12 sm:py-14 border-b border-[#D5DEC9]">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex overflow-x-auto snap-x snap-mandatory gap-5 pb-2 no-scrollbar lg:grid lg:grid-cols-4 lg:gap-8 lg:overflow-visible lg:pb-0">
-          <div className="shrink-0 w-[76vw] sm:w-[280px] lg:w-auto snap-start flex items-start gap-3.5">
-            <div className="w-10 h-10 rounded-2xl bg-[#9CAF88]/25 border border-[#9CAF88]/50 flex items-center justify-center shrink-0">
-              <Sparkles className="w-5 h-5 text-[#536B43]" />
-            </div>
-            <div>
-              <h3 className="text-sm font-bold text-[#1E261B]">High-Concentration Oils</h3>
-              <p className="text-xs text-[#53604E] mt-1 leading-relaxed">
-                Crafted for 8–12 hour skin projection across Eau de Parfum and pure roll-on attar.
-              </p>
-            </div>
+      {/* Boutique Brand Craft & Store Promise Footer Strip */}
+      <section className="bg-[#FCFBF7] py-10 sm:py-12 border-b border-[#D5DEC9]">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
+          <div className="max-w-2xl">
+            <p className="eyebrow mb-1.5">HANDCRAFTED IN SMALL BATCHES</p>
+            <h2 className="font-crest text-2xl sm:text-3xl font-bold text-[#1E261B]">
+              Everyday luxury formulated for lasting skin projection
+            </h2>
+            <p className="text-xs sm:text-sm text-[#53604E] mt-1.5 leading-relaxed">
+              Every EDP spray, alcohol-free 6 ml attar, 12 gm solid balm, and hanging car diffuser is blended for clean longevity across Indian weather — backed by encrypted Razorpay checkout &amp; order tracking.
+            </p>
           </div>
-
-          <div className="shrink-0 w-[76vw] sm:w-[280px] lg:w-auto snap-start flex items-start gap-3.5">
-            <div className="w-10 h-10 rounded-2xl bg-[#9CAF88]/25 border border-[#9CAF88]/50 flex items-center justify-center shrink-0">
-              <Droplets className="w-5 h-5 text-[#536B43]" />
-            </div>
-            <div>
-              <h3 className="text-sm font-bold text-[#1E261B]">100% Alcohol-Free Attar</h3>
-              <p className="text-xs text-[#53604E] mt-1 leading-relaxed">
-                Available in 6 ml glass roll-on bottles across 27 signature blends.
-              </p>
-            </div>
-          </div>
-
-          <div className="shrink-0 w-[76vw] sm:w-[280px] lg:w-auto snap-start flex items-start gap-3.5">
-            <div className="w-10 h-10 rounded-2xl bg-[#9CAF88]/25 border border-[#9CAF88]/50 flex items-center justify-center shrink-0">
-              <ShieldCheck className="w-5 h-5 text-[#536B43]" />
-            </div>
-            <div>
-              <h3 className="text-sm font-bold text-[#1E261B]">Small-Batch Craft</h3>
-              <p className="text-xs text-[#53604E] mt-1 leading-relaxed">
-                Hand-poured solid balms (12 gm) and slow-diffuse hanging car fresheners (10 ml).
-              </p>
-            </div>
-          </div>
-
-          <div className="shrink-0 w-[76vw] sm:w-[280px] lg:w-auto snap-start flex items-start gap-3.5">
-            <div className="w-10 h-10 rounded-2xl bg-[#9CAF88]/25 border border-[#9CAF88]/50 flex items-center justify-center shrink-0">
-              <Truck className="w-5 h-5 text-[#536B43]" />
-            </div>
-            <div>
-              <h3 className="text-sm font-bold text-[#1E261B]">Pan-India Dispatch</h3>
-              <p className="text-xs text-[#53604E] mt-1 leading-relaxed">
-                Free shipping above ₹1,999 via The Professional Couriers with live order tracking.
-              </p>
-            </div>
+          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+            <Link
+              to="/compare"
+              className="px-5 py-2.5 rounded-full border border-[#D5DEC9] bg-white hover:border-[#1E261B] text-xs font-bold text-[#1E261B] transition-colors"
+            >
+              Compare Scent Notes →
+            </Link>
+            <Link
+              to="/track-order"
+              className="px-5 py-2.5 rounded-full bg-[#1E261B] hover:bg-[#E8412C] text-white text-xs font-bold transition-colors"
+            >
+              Track Your Order
+            </Link>
           </div>
         </div>
       </section>

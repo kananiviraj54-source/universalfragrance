@@ -104,8 +104,8 @@ export function BoxBuilder() {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 mb-8">
           <div>
-            <p className="eyebrow mb-2">CUSTOMIZE YOUR COMBO · 2 TO 6 ITEMS</p>
-            <h2 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-[#1E261B]">
+            <p className="eyebrow mb-2">FEATURED COMBO · CUSTOMIZE 2 TO 6 ITEMS</p>
+            <h2 className="font-crest text-3xl sm:text-4xl font-bold tracking-tight text-[#1E261B]">
               Make your own box
             </h2>
             <p className="text-sm sm:text-base text-[#53604E] mt-2 max-w-2xl">
@@ -149,28 +149,31 @@ export function BoxBuilder() {
           )}
         </div>
 
-        {/* Minimal Attraction Banner + 2..6 Size Cards before clicking a tier */}
+        {/* Deep Sage Featured Spotlight Card (Nestora Cozy-Autumn style) + 2..6 Size Cards before expanding */}
         {boxCount === null ? (
-          <div className="rounded-3xl bg-white border border-[#D5DEC9] p-6 sm:p-8 shadow-xs grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
+          <div className="rounded-[28px] bg-gradient-to-br from-[#1E261B] via-[#273323] to-[#192117] border border-[#9CAF88]/35 p-6 sm:p-8 shadow-xl grid grid-cols-1 lg:grid-cols-12 gap-6 items-center text-[#F7F5EF]">
             <div className="lg:col-span-4">
-              <div className="aspect-[4/3] rounded-2xl overflow-hidden bg-[#F7F5EF] border border-[#E2E8DA]">
+              <div className="relative aspect-[4/3] rounded-2xl overflow-hidden bg-[#141A13] border border-[#9CAF88]/30 shadow-md">
                 <img
                   src="/images/gallery-attar-box.jpg"
                   alt="Custom Gift Box Preview"
                   className="w-full h-full object-cover"
                 />
+                <span className="absolute top-3 left-3 px-3 py-1 rounded-full bg-[#E8412C] text-white text-[10.5px] font-extrabold tracking-wide shadow-sm">
+                  SAVE UP TO {Math.max(...Object.values(boxDiscounts).map(Number), 30)}% OFF
+                </span>
               </div>
             </div>
             <div className="lg:col-span-8 space-y-5">
               <div>
-                <p className="text-xs font-bold uppercase tracking-[0.18em] text-[#E8412C]">
-                  TAP ANY BOX SIZE TO PICK YOUR SCENTS
+                <p className="text-[11px] font-bold uppercase tracking-[0.22em] text-[#9CAF88]">
+                  SIGNATURE GIFT &amp; COMBO BUILDER
                 </p>
-                <h3 className="text-xl sm:text-2xl font-extrabold text-[#1E261B] mt-1">
-                  Mix Perfumes, 6 ml Attar, Solid Balm &amp; Car Fresheners
+                <h3 className="font-crest text-2xl sm:text-3xl font-bold text-white mt-1 leading-tight">
+                  Curate Your Own Gift Box — Mix Perfumes, Attar, Solid Balm &amp; Car Scents
                 </h3>
-                <p className="text-xs sm:text-sm text-[#53604E] mt-1">
-                  Choose a Pack of 2 to 6 — products appear only after you select your pack.
+                <p className="text-xs sm:text-sm text-[#D5DEC9] mt-1.5">
+                  Choose a Pack of 2 to 6 below to open the scent selector and unlock instant tiered savings.
                 </p>
               </div>
 
@@ -182,11 +185,11 @@ export function BoxBuilder() {
                       key={num}
                       type="button"
                       onClick={() => handleBoxCountChange(num)}
-                      className="shrink-0 w-[144px] sm:w-[164px] lg:w-auto snap-start group rounded-2xl border border-[#D5DEC9] bg-[#FCFBF7] hover:bg-[#1E261B] hover:border-[#1E261B] p-4 text-left transition-all cursor-pointer flex flex-col justify-between gap-2"
+                      className="shrink-0 w-[144px] sm:w-[164px] lg:w-auto snap-start group rounded-2xl border border-[#9CAF88]/35 bg-[#F7F5EF] hover:bg-[#E8412C] hover:border-[#E8412C] p-4 text-left transition-all cursor-pointer flex flex-col justify-between gap-2 shadow-xs"
                     >
                       <div className="flex items-center justify-between">
-                        <Gift className="w-4 h-4 text-[#536B43] group-hover:text-[#9CAF88]" />
-                        <span className="px-2 py-0.5 rounded-full bg-[#E8412C] text-white text-[10px] font-extrabold">
+                        <Gift className="w-4 h-4 text-[#536B43] group-hover:text-white" />
+                        <span className="px-2 py-0.5 rounded-full bg-[#E8412C] group-hover:bg-[#1E261B] text-white text-[10px] font-extrabold transition-colors">
                           {pct}% OFF
                         </span>
                       </div>
@@ -194,7 +197,7 @@ export function BoxBuilder() {
                         <p className="text-base font-extrabold text-[#1E261B] group-hover:text-white">
                           Pack of {num}
                         </p>
-                        <p className="text-[11px] font-semibold text-[#53604E] group-hover:text-[#9CAF88] inline-flex items-center gap-1 mt-0.5">
+                        <p className="text-[11px] font-semibold text-[#53604E] group-hover:text-[#F7F5EF] inline-flex items-center gap-1 mt-0.5">
                           Select pack <ArrowRight className="w-3 h-3" />
                         </p>
                       </div>
