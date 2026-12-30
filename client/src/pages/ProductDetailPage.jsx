@@ -5,13 +5,10 @@ import {
   Box,
   Check,
   ChevronDown,
-  ChevronLeft,
-  ChevronRight,
   GitCompare,
   Heart,
   Images,
   Minus,
-  Palette,
   Plus,
   RotateCcw,
   ShieldCheck,
@@ -23,6 +20,7 @@ import {
 import { RollingPhotoDeck } from '../components/RollingPhotoDeck';
 import { HorizontalScrollRail } from '../components/HorizontalScrollRail';
 import { InstagramReelsStrip } from '../components/InstagramReelsStrip';
+import { ProductQuickSwitcher } from '../components/ProductQuickSwitcher';
 
 const Product3DPreview = lazy(() =>
   import('../components/Product3DPreview').then((m) => ({ default: m.Product3DPreview }))
@@ -58,19 +56,10 @@ export function ProductDetailPage() {
     toggleCompare
   } = useStore();
 
-  const currentIdx = useMemo(
-    () => products.findIndex((p) => p.slug === slug),
+  const product = useMemo(
+    () => products.find((p) => p.slug === slug) || null,
     [products, slug]
   );
-  const product = currentIdx >= 0 ? products[currentIdx] : null;
-  const prevProduct =
-    products.length > 1 && currentIdx >= 0
-      ? products[(currentIdx - 1 + products.length) % products.length]
-      : null;
-  const nextProduct =
-    products.length > 1 && currentIdx >= 0
-      ? products[(currentIdx + 1) % products.length]
-      : null;
 
   const [selectedVariantId, setSelectedVariantId] = useState(null);
   const [qty, setQty] = useState(1);
@@ -258,66 +247,14 @@ export function ProductDetailPage() {
         }}
       />
 
-      {/* SECTION 1: Hero Product Showcase (Rolling 5-Photo Deck + Adaptive Themed Conversion Card) */}
-      <section className="relative py-8 sm:py-12">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          {/* Top Bar: Back + Theme Aura Badge + Shift Prev/Next Product */}
-          <div className="flex flex-wrap items-center justify-between gap-3 mb-8">
-            <div className="flex flex-wrap items-center gap-3">
-              <Link
-                to="/#shop"
-                className="inline-flex items-center gap-2 text-xs font-bold tracking-[0.16em] uppercase transition-opacity hover:opacity-75"
-                style={{ color: theme.ink }}
-              >
-                <ArrowLeft className="w-4 h-4" />
-                Back to all products
-              </Link>
-
-              <span
-                className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10.5px] font-bold border"
-                style={{
-                  backgroundColor: theme.cardBg,
-                  borderColor: theme.border,
-                  color: theme.muted
-                }}
-              >
-                <Palette className="w-3 h-3" style={{ color: theme.accent }} />
-                Theme:
-                <span style={{ color: theme.accent }}>{theme.name}</span>
-              </span>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2 max-w-full">
-              {prevProduct && (
-                <Link
-                  to={`/product/${prevProduct.slug}`}
-                  style={{
-                    backgroundColor: theme.cardBg,
-                    borderColor: theme.border,
-                    color: theme.ink
-                  }}
-                  className="inline-flex items-center gap-1.5 px-3 sm:px-3.5 py-1.5 rounded-full border text-xs font-semibold hover:opacity-85 transition-opacity max-w-[165px] sm:max-w-none truncate"
-                >
-                  <ChevronLeft className="w-3.5 h-3.5 shrink-0" />
-                  <span className="truncate">{prevProduct.name}</span>
-                </Link>
-              )}
-              {nextProduct && (
-                <Link
-                  to={`/product/${nextProduct.slug}`}
-                  style={{
-                    backgroundColor: theme.cardBg,
-                    borderColor: theme.border,
-                    color: theme.ink
-                  }}
-                  className="inline-flex items-center gap-1.5 px-3 sm:px-3.5 py-1.5 rounded-full border text-xs font-semibold hover:opacity-85 transition-opacity max-w-[165px] sm:max-w-none truncate"
-                >
-                  <span className="truncate">{nextProduct.name}</span>
-                  <ChevronRight className="w-3.5 h-3.5 shrink-0" />
-                </Link>
-              )}
-            </div>
-          </div>
+      {/* SECTION 1: Hero Product Showcase (Quick Switcher + Rolling 5-Photo Deck + Adaptive Themed Conversion Card) */}
+      <section className="relative py-6 sm:py-10">
+        <div className="w-full max-w-[1760px] mx-auto px-4 sm:px-6 lg:px-10 xl:px-14">
+          <ProductQuickSwitcher
+            products={products}
+            currentProduct={product}
+            theme={theme}
+          />
 
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-start">
             {/* Left: 5-Photo + Video 3D Rolling Deck OR Interactive 3D Studio Bottle */}
@@ -814,7 +751,7 @@ export function ProductDetailPage() {
         className="py-10 sm:py-14 border-t"
         style={{ borderColor: theme.borderSoft }}
       >
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div className="w-full max-w-[1760px] mx-auto px-4 sm:px-6 lg:px-10 xl:px-14">
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8">
             <div className="max-w-2xl">
               <p
@@ -896,7 +833,7 @@ export function ProductDetailPage() {
         className="py-10 sm:py-14 border-t"
         style={{ borderColor: theme.borderSoft }}
       >
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
+        <div className="w-full max-w-[1760px] mx-auto px-4 sm:px-6 lg:px-10 xl:px-14 space-y-6">
           <div>
             <p
               className="text-[11px] font-bold tracking-[0.24em] uppercase mb-1.5"
@@ -1109,7 +1046,7 @@ export function ProductDetailPage() {
         className="py-10 sm:py-14 border-t"
         style={{ borderColor: theme.borderSoft }}
       >
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div className="w-full max-w-[1760px] mx-auto px-4 sm:px-6 lg:px-10 xl:px-14">
           <div
             className={`${cardRadius} border p-6 sm:p-8 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center`}
             style={{ backgroundColor: theme.cardBg, borderColor: theme.border }}
@@ -1201,7 +1138,7 @@ export function ProductDetailPage() {
         className="py-10 sm:py-14 border-t"
         style={{ borderColor: theme.borderSoft }}
       >
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-12">
+        <div className="w-full max-w-[1760px] mx-auto px-4 sm:px-6 lg:px-10 xl:px-14 space-y-12">
           {/* Pairs Well With */}
           {complementaryProducts.length > 0 && (
             <div className="space-y-5">
@@ -1385,7 +1322,7 @@ export function ProductDetailPage() {
         className="py-10 sm:py-14 border-t scroll-mt-24"
         style={{ borderColor: theme.borderSoft }}
       >
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
+        <div className="w-full max-w-[1760px] mx-auto px-4 sm:px-6 lg:px-10 xl:px-14 space-y-6">
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-6">
             <div>
               <p
