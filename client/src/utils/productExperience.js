@@ -89,17 +89,17 @@ export function getProductExperience(product) {
       longevityCurve: [30, 72, 85, 64, 40],
       longevityLabels: ['0h', '1.5h', '3h', '4.5h', '6h'],
       longevityFaq:
-        'Lasts 5–6 hours per application. The 12 gm brushed-brass tin slips into any pocket or handbag for effortless touch-ups.',
+        'Lasts 5–6 hours per application. The sleek 12 gm brushed-silver slider tin slips effortlessly into any pocket or handbag for quick touch-ups.',
       occasions: ['Daily Commute & Flights', 'Office & Close Meetings', 'Layering Base'],
       ratingBars: [85, 12, 3],
       projectionLevel: 'intimate',
       projectionLabel: 'Close to skin',
       projectionDesc: 'Designed as an intimate personal scent bubble for office, flights, and daily wear.',
-      wearTitle: 'Warm with fingertips and glide on skin',
+      wearTitle: 'Slide open, warm with fingertips, and glide on skin',
       wearSteps: [
-        'Swirl a clean fingertip gently over the balm surface',
-        'Tap lightly onto wrists, collarbones, or behind ears',
-        'Reapply anytime during travel — spill-proof & TSA-friendly'
+        'Slide the brushed-silver lid open smoothly with one thumb',
+        'Swirl a clean fingertip gently over the balm and tap onto wrists, collarbones, or behind ears',
+        'Slide shut for zero-spill, pocket-friendly & TSA-safe carry'
       ],
       wearSpots: [
         { id: 'wrists', label: 'Wrists', tip: 'Nourishing beeswax and jojoba moisturize while scenting.' },
@@ -117,7 +117,7 @@ export function getProductExperience(product) {
         {
           author: 'Devansh Shah',
           rating: 5,
-          text: `The 12 gm brushed-brass tin looks super premium. Great layering base underneath Eau de Parfum.`,
+          text: `The slim 12 gm silver slider tin feels super sturdy and sleek. Great layering base underneath Eau de Parfum.`,
           type: 'photo',
           photo: product.image_url
         }
