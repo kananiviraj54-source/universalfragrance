@@ -70,13 +70,21 @@ export function getProductExperience(product) {
   }
 
   if (cat === 'solid_perfume') {
+    const notesParts = String(product.short_notes || '')
+      .split(/[·•,]/)
+      .map((s) => s.trim())
+      .filter(Boolean)
+      .slice(0, 2);
+    const moodTags = [...notesParts, 'Pocket Tin'];
+    const baseNoteText = product.base_notes || 'warm amber & woods';
+    const shortProfile = product.short_notes || 'velvety natural botanical balm';
     return {
       rating: '4.8',
-      reviewCount: 118,
-      moodTags: ['Creamy Woods', 'Pocket Tin', 'Skin-Safe'],
+      reviewCount: 95 + ((product.id || 1) * 11) % 60,
+      moodTags,
       intensityLevel: 2,
       intensityLabel: 'Subtle & Intimate',
-      intensityDesc: 'Soft beeswax-and-jojoba balm that sits close to the skin for personal calm.',
+      intensityDesc: `${shortProfile} — soft beeswax-and-jojoba balm that sits close to the skin for personal glow.`,
       longevityHours: 6,
       longevityCurve: [30, 72, 85, 64, 40],
       longevityLabels: ['0h', '1.5h', '3h', '4.5h', '6h'],
@@ -95,21 +103,21 @@ export function getProductExperience(product) {
       ],
       wearSpots: [
         { id: 'wrists', label: 'Wrists', tip: 'Nourishing beeswax and jojoba moisturize while scenting.' },
-        { id: 'neck', label: 'Collarbone', tip: 'Creates a soft warm sandalwood halo under shirts.' },
+        { id: 'neck', label: 'Collarbone', tip: 'Creates a soft warm scent halo under shirts and layers.' },
         { id: 'ears', label: 'Behind ears', tip: 'Ideal discreet spot for meetings and close conversations.' },
-        { id: 'beard', label: 'Hair / Ends', tip: 'A tiny dab locks in creamy vanilla-cedar softness.' }
+        { id: 'beard', label: 'Hair / Ends', tip: `A tiny dab locks in subtle ${baseNoteText} softness.` }
       ],
       reviews: [
         {
           author: 'Ananya Iyer',
           rating: 5,
-          text: 'Zero spill risk in my work tote and smells like pure calming Mysore sandalwood.',
+          text: `Zero spill risk in my work tote and ${product.name} wears like a smooth, intimate veil (${shortProfile}).`,
           type: 'text'
         },
         {
           author: 'Devansh Shah',
           rating: 5,
-          text: 'The 12 gm brass tin looks super premium. Great layering base underneath Eau de Parfum.',
+          text: `The 12 gm brushed-brass tin looks super premium. Great layering base underneath Eau de Parfum.`,
           type: 'photo',
           photo: product.image_url
         }
