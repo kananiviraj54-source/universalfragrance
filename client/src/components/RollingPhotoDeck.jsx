@@ -86,7 +86,7 @@ export function RollingPhotoDeck({
       if (Math.abs(dominant) < 10) return;
       e.preventDefault();
       const now = Date.now();
-      if (now - wheelLockRef.current < 260) return;
+      if (now - wheelLockRef.current < 440) return;
       wheelLockRef.current = now;
       setActiveIndex((prev) => (prev + (dominant > 0 ? 1 : -1) + total) % total);
     };
@@ -233,7 +233,7 @@ export function RollingPhotoDeck({
 
           return (
             <div
-              key={`${slide.type}-${slide.src || 'notes'}-${idx}`}
+              key={`deck-slot-${idx}`}
               role={d !== 0 ? 'button' : undefined}
               tabIndex={d !== 0 ? 0 : undefined}
               onClick={() => {
@@ -257,7 +257,7 @@ export function RollingPhotoDeck({
                     : '0 16px 32px -12px rgba(0,0,0,0.14)',
                 borderColor: d === 0 ? '#FFFFFF' : 'rgba(255,255,255,0.75)',
                 transition:
-                  'transform 540ms cubic-bezier(0.22, 1, 0.36, 1), opacity 420ms ease, box-shadow 420ms ease'
+                  'transform 780ms cubic-bezier(0.16, 1, 0.3, 1), opacity 580ms ease, box-shadow 580ms ease'
               }}
               className={`absolute w-56 sm:w-72 aspect-[3/4] rounded-3xl overflow-hidden border-2 ${
                 d === 0 ? '' : 'cursor-pointer hover:opacity-95'
@@ -390,7 +390,7 @@ export function RollingPhotoDeck({
               const active = idx === activeIndex;
               return (
                 <button
-                  key={`${slide.type}-${slide.src || 'notes'}-thumb-${idx}`}
+                  key={`thumb-slot-${idx}`}
                   type="button"
                   onClick={() => setActiveIndex(idx)}
                   aria-label={`Select ${slide.type} ${idx + 1}`}

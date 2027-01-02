@@ -362,7 +362,7 @@ export function Product3DPreview({ product, activeVariant, theme }) {
     controls.maxPolarAngle = Math.PI * 0.56;
     controls.target.set(0, 0.32, 0);
     controls.autoRotate = autoRotateRef.current;
-    controls.autoRotateSpeed = 1.8;
+    controls.autoRotateSpeed = 0.55;
     controlsRef.current = controls;
 
     // Studio Lighting
@@ -810,14 +810,14 @@ export function Product3DPreview({ product, activeVariant, theme }) {
       const dt = Math.min(clock.getDelta(), 0.05);
 
       const goal = isUncappedRef.current ? 1 : 0;
-      uncappedBlend += (goal - uncappedBlend) * Math.min(1, dt * 8);
+      uncappedBlend += (goal - uncappedBlend) * Math.min(1, dt * 5);
 
       targetPos.lerpVectors(capRestPos, capOpenPos, uncappedBlend);
       capGroup.position.copy(targetPos);
       capGroup.rotation.z = capOpenRotZ * uncappedBlend;
 
-      // Subtle luxury levitation when uncapped
-      productRoot.position.y = Math.sin(clock.elapsedTime * 1.4) * 0.018 * uncappedBlend;
+      // Gentle luxury levitation when uncapped
+      productRoot.position.y = Math.sin(clock.elapsedTime * 0.85) * 0.012 * uncappedBlend;
 
       controls.update();
       renderer.render(scene, camera);

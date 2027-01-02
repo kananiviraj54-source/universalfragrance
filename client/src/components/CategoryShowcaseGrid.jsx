@@ -33,8 +33,8 @@ function CategoryRotatingCard({ categoryKey, cardIndex, items, onSelect }) {
     const startDelay = setTimeout(() => {
       intervalId = setInterval(() => {
         setTick((prev) => (prev + 1) % slides.length);
-      }, 5200);
-    }, cardIndex * 900);
+      }, 6500);
+    }, cardIndex * 1200);
 
     return () => {
       clearTimeout(startDelay);
@@ -84,7 +84,7 @@ function CategoryRotatingCard({ categoryKey, cardIndex, items, onSelect }) {
               alt={CATEGORY_LABELS[categoryKey]}
               loading={isActive && cardIndex < 2 ? 'eager' : 'lazy'}
               decoding="async"
-              className={`absolute inset-0 w-full h-full object-cover object-center transition-all duration-1000 ease-in-out will-change-[opacity,transform] ${
+              className={`absolute inset-0 w-full h-full object-cover object-center transition-all duration-[1300ms] ease-out will-change-[opacity,transform] ${
                 isActive
                   ? 'opacity-100 scale-100 group-hover:scale-[1.04] z-10'
                   : isPrev

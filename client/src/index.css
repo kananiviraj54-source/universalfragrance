@@ -125,7 +125,7 @@
 
 @keyframes uf-fade-soft {
   0% {
-    opacity: 0.35;
+    opacity: 0.72;
     transform: translateY(4px);
   }
   100% {
@@ -135,7 +135,22 @@
 }
 
 .animate-uf-fade-soft {
-  animation: uf-fade-soft 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: uf-fade-soft 0.55s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@keyframes uf-drawer-in {
+  0% {
+    opacity: 0;
+    transform: translateX(-20px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+.animate-uf-drawer-in {
+  animation: uf-drawer-in 0.28s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 @keyframes uf-pop-check {
@@ -184,6 +199,7 @@
   .animate-uf-kenburns,
   .animate-uf-title-reveal,
   .animate-uf-fade-soft,
+  .animate-uf-drawer-in,
   .animate-uf-pop {
     animation: none !important;
   }

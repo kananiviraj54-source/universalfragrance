@@ -73,7 +73,7 @@ export function ProductDetailPage() {
   const [bagAdded, setBagAdded] = useState(false);
 
   useEffect(() => {
-    if (window.scrollY > 140) {
+    if (window.scrollY > 220) {
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
     setQty(1);
@@ -271,7 +271,7 @@ export function ProductDetailPage() {
             theme={theme}
           />
 
-          <div key={product.slug} className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-start animate-uf-fade-soft">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-start">
             {/* Left: 5-Photo + Video 3D Rolling Deck OR Interactive 3D Studio Bottle */}
             <div className="min-w-0 lg:col-span-6 lg:sticky lg:top-24 space-y-4">
               <div className="flex items-center justify-center sm:justify-start">

@@ -8,6 +8,7 @@ import {
   LayoutGrid,
   Search,
   ShieldCheck,
+  SlidersHorizontal,
   Sparkles,
   Truck,
   X
@@ -45,6 +46,12 @@ export function HomePage() {
   const [onlyNewArrivals, setOnlyNewArrivals] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [sortBy, setSortBy] = useState('featured');
+  const [filtersOpen, setFiltersOpen] = useState(false);
+
+  const activeFilterCount =
+    (activeOccasion !== 'all' ? 1 : 0) +
+    (activeSize !== 'all' ? 1 : 0) +
+    (onlyNewArrivals ? 1 : 0);
 
   useEffect(() => {
     const t = searchParams.get('type');
@@ -208,6 +215,7 @@ export function HomePage() {
     setActiveOccasion('all');
     setActiveSize('all');
     setOnlyNewArrivals(false);
+    setFiltersOpen(false);
     setActiveCategory('all');
     setShowFullCatalog(false);
     searchParams.delete('type');
@@ -447,94 +455,144 @@ export function HomePage() {
                     <option value="newest">Newest Arrivals</option>
                   </select>
                 </div>
-              </div>
-            </div>
-
-            <div className="space-y-3">
-              <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1 sm:flex-wrap sm:pb-0">
-                {Object.entries(CATEGORY_LABELS).map(([key, label]) => {
-                  const active = activeCategory === key;
-                  return (
-                    <button
-                      key={key}
-                      type="button"
-                      onClick={() => selectCategory(key)}
-                      className={`shrink-0 whitespace-nowrap inline-flex items-center gap-2 px-4 py-2 rounded-full text-xs font-semibold border transition-all cursor-pointer ${
-                        active
-                          ? 'bg-[#1E261B] text-white border-[#1E261B]'
-                          : 'bg-white text-[#1E261B] border-[#D5DEC9] hover:border-[#1E261B]/40'
-                      }`}
-                    >
-                      <span>{label}</span>
-                      <span className={`text-[10px] ${active ? 'text-[#E7EDE0]' : 'text-[#53604E]'}`}>
-                        {categoryCounts[key] ?? 0}
-                      </span>
-                    </button>
-                  );
-                })}
 
                 <button
                   type="button"
-                  onClick={() => setOnlyNewArrivals((v) => !v)}
-                  className={`shrink-0 whitespace-nowrap inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-bold border transition-all cursor-pointer ${
-                    onlyNewArrivals
-                      ? 'bg-[#E8412C] text-white border-[#E8412C]'
-                      : 'bg-[#FCFBF7] text-[#E8412C] border-[#E8412C]/40 hover:border-[#E8412C]'
+                  onClick={() => setFiltersOpen((v) => !v)}
+                  aria-expanded={filtersOpen}
+                  className={`inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-full border text-xs font-bold cursor-pointer uf-btn-tactile ${
+                    filtersOpen || activeFilterCount > 0
+                      ? 'bg-[#1E261B] text-white border-[#1E261B]'
+                      : 'bg-white text-[#1E261B] border-[#D5DEC9] hover:border-[#1E261B]/50'
                   }`}
                 >
-                  <Sparkles className="w-3.5 h-3.5" />
-                  New Arrivals
+                  <SlidersHorizontal className="w-3.5 h-3.5" />
+                  <span>Filters</span>
+                  {activeFilterCount > 0 && (
+                    <span className="px-1.5 py-0.5 rounded-full bg-[#E8412C] text-white text-[10px] leading-none font-extrabold">
+                      {activeFilterCount}
+                    </span>
+                  )}
                 </button>
               </div>
+            </div>
 
-              <div className="flex items-center gap-1.5 pt-1 overflow-x-auto no-scrollbar pb-1 sm:flex-wrap sm:pb-0">
-                <span className="shrink-0 whitespace-nowrap text-[10.5px] font-bold uppercase tracking-[0.16em] text-[#53604E] mr-1">
-                  Occasion:
-                </span>
-                {['all', ...OCCASION_OPTIONS].map((occ) => {
-                  const active = activeOccasion === occ;
-                  return (
-                    <button
-                      key={occ}
-                      type="button"
-                      onClick={() => setActiveOccasion(occ)}
-                      className={`shrink-0 whitespace-nowrap px-3 py-1 rounded-full text-[11px] font-semibold border transition-colors cursor-pointer ${
-                        active
-                          ? 'bg-[#E7EDE0] text-[#E8412C] border-[#E8412C]'
-                          : 'bg-white text-[#53604E] border-[#D5DEC9] hover:text-[#1E261B]'
-                      }`}
-                    >
-                      {occ === 'all' ? 'All Occasions' : occ}
-                    </button>
-                  );
-                })}
-              </div>
-
-              {availableSizes.length > 1 && (
-                <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1 sm:flex-wrap sm:pb-0">
-                  <span className="shrink-0 whitespace-nowrap text-[10.5px] font-bold uppercase tracking-[0.16em] text-[#53604E] mr-1">
-                    Bottle Size:
+            {filtersOpen && (
+              <div className="rounded-3xl bg-[#FCFBF7] border border-[#D5DEC9] p-4 sm:p-5 space-y-3 shadow-xs animate-uf-fade-soft">
+                <div className="flex items-center justify-between gap-2 pb-1 border-b border-[#E9EEE3]">
+                  <span className="text-[11px] font-bold uppercase tracking-[0.18em] text-[#536B43]">
+                    Filter &amp; Switch Collection
                   </span>
-                  {['all', ...availableSizes].map((sz) => {
-                    const active = activeSize === sz;
+                  <div className="flex items-center gap-2">
+                    {activeFilterCount > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setActiveOccasion('all');
+                          setActiveSize('all');
+                          setOnlyNewArrivals(false);
+                        }}
+                        className="text-[11px] font-bold text-[#E8412C] hover:underline cursor-pointer"
+                      >
+                        Clear filters
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => setFiltersOpen(false)}
+                      aria-label="Close filters"
+                      className="p-1 rounded-full hover:bg-[#E7EDE0] text-[#53604E] cursor-pointer"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1 sm:flex-wrap sm:pb-0">
+                  {Object.entries(CATEGORY_LABELS).map(([key, label]) => {
+                    const active = activeCategory === key;
                     return (
                       <button
-                        key={sz}
+                        key={key}
                         type="button"
-                        onClick={() => setActiveSize(sz)}
-                        className={`shrink-0 whitespace-nowrap px-3 py-1 rounded-full text-[11px] font-semibold border transition-colors cursor-pointer ${
+                        onClick={() => selectCategory(key)}
+                        className={`shrink-0 whitespace-nowrap inline-flex items-center gap-2 px-4 py-1.5 rounded-full text-xs font-semibold border transition-all cursor-pointer ${
                           active
                             ? 'bg-[#1E261B] text-white border-[#1E261B]'
+                            : 'bg-white text-[#1E261B] border-[#D5DEC9] hover:border-[#1E261B]/40'
+                        }`}
+                      >
+                        <span>{label}</span>
+                        <span className={`text-[10px] ${active ? 'text-[#E7EDE0]' : 'text-[#53604E]'}`}>
+                          {categoryCounts[key] ?? 0}
+                        </span>
+                      </button>
+                    );
+                  })}
+
+                  <button
+                    type="button"
+                    onClick={() => setOnlyNewArrivals((v) => !v)}
+                    className={`shrink-0 whitespace-nowrap inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full text-xs font-bold border transition-all cursor-pointer ${
+                      onlyNewArrivals
+                        ? 'bg-[#E8412C] text-white border-[#E8412C]'
+                        : 'bg-white text-[#E8412C] border-[#E8412C]/40 hover:border-[#E8412C]'
+                    }`}
+                  >
+                    <Sparkles className="w-3.5 h-3.5" />
+                    New Arrivals
+                  </button>
+                </div>
+
+                <div className="flex items-center gap-1.5 pt-0.5 overflow-x-auto no-scrollbar pb-1 sm:flex-wrap sm:pb-0">
+                  <span className="shrink-0 whitespace-nowrap text-[10.5px] font-bold uppercase tracking-[0.16em] text-[#53604E] mr-1">
+                    Occasion:
+                  </span>
+                  {['all', ...OCCASION_OPTIONS].map((occ) => {
+                    const active = activeOccasion === occ;
+                    return (
+                      <button
+                        key={occ}
+                        type="button"
+                        onClick={() => setActiveOccasion(occ)}
+                        className={`shrink-0 whitespace-nowrap px-3 py-1 rounded-full text-[11px] font-semibold border transition-colors cursor-pointer ${
+                          active
+                            ? 'bg-[#E7EDE0] text-[#E8412C] border-[#E8412C]'
                             : 'bg-white text-[#53604E] border-[#D5DEC9] hover:text-[#1E261B]'
                         }`}
                       >
-                        {sz === 'all' ? 'All Sizes' : sz}
+                        {occ === 'all' ? 'All Occasions' : occ}
                       </button>
                     );
                   })}
                 </div>
-              )}
-            </div>
+
+                {availableSizes.length > 1 && (
+                  <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1 sm:flex-wrap sm:pb-0">
+                    <span className="shrink-0 whitespace-nowrap text-[10.5px] font-bold uppercase tracking-[0.16em] text-[#53604E] mr-1">
+                      Bottle Size:
+                    </span>
+                    {['all', ...availableSizes].map((sz) => {
+                      const active = activeSize === sz;
+                      return (
+                        <button
+                          key={sz}
+                          type="button"
+                          onClick={() => setActiveSize(sz)}
+                          className={`shrink-0 whitespace-nowrap px-3 py-1 rounded-full text-[11px] font-semibold border transition-colors cursor-pointer ${
+                            active
+                              ? 'bg-[#1E261B] text-white border-[#1E261B]'
+                              : 'bg-white text-[#53604E] border-[#D5DEC9] hover:text-[#1E261B]'
+                          }`}
+                        >
+                          {sz === 'all' ? 'All Sizes' : sz}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            )}
 
             {filteredProducts.length === 0 ? (
               <div className="rounded-3xl bg-[#F7F5EF] border border-[#D5DEC9] p-12 text-center">
