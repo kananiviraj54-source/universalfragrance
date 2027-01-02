@@ -70,15 +70,25 @@ export function ProductDetailPage() {
   const [extractedHex, setExtractedHex] = useState('');
   const [showStickyBar, setShowStickyBar] = useState(false);
   const [previewMode, setPreviewMode] = useState('gallery');
+  const [bagAdded, setBagAdded] = useState(false);
 
   useEffect(() => {
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    if (window.scrollY > 140) {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
     setQty(1);
     setLongevityOpen(false);
     setActiveWearSpot(0);
     setActiveNoteStage(0);
     setExtractedHex('');
+    setBagAdded(false);
   }, [slug]);
+
+  useEffect(() => {
+    if (!bagAdded) return undefined;
+    const t = setTimeout(() => setBagAdded(false), 1500);
+    return () => clearTimeout(t);
+  }, [bagAdded]);
 
   useEffect(() => {
     const onScroll = () => {
@@ -230,9 +240,14 @@ export function ProductDetailPage() {
     navigate('/checkout');
   };
 
+  const handleAddToBag = () => {
+    if (!activeVariant || activeVariant.stock <= 0) return;
+    addToCart(product, activeVariant, qty, true);
+    setBagAdded(true);
+  };
+
   return (
     <div
-      key={product.slug}
       className="relative transition-colors duration-500 pb-20 sm:pb-8 overflow-x-clip"
       style={{
         background: `linear-gradient(180deg, ${theme.bgTop} 0%, ${theme.bgMid} 34%, ${theme.bgBottom} 100%)`,
@@ -256,7 +271,7 @@ export function ProductDetailPage() {
             theme={theme}
           />
 
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-start">
+          <div key={product.slug} className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-start animate-uf-fade-soft">
             {/* Left: 5-Photo + Video 3D Rolling Deck OR Interactive 3D Studio Bottle */}
             <div className="min-w-0 lg:col-span-6 lg:sticky lg:top-24 space-y-4">
               <div className="flex items-center justify-center sm:justify-start">
@@ -688,18 +703,26 @@ export function ProductDetailPage() {
                     <button
                       type="button"
                       disabled={!activeVariant || activeVariant.stock <= 0}
-                      onClick={() => addToCart(product, activeVariant, qty, true)}
-                      style={{ backgroundColor: theme.btnBg }}
+                      onClick={handleAddToBag}
+                      style={{
+                        backgroundColor: bagAdded ? theme.positive : theme.btnBg
+                      }}
                       onMouseEnter={(e) => {
-                        e.currentTarget.style.backgroundColor = theme.btnHover;
+                        if (!bagAdded) e.currentTarget.style.backgroundColor = theme.btnHover;
                       }}
                       onMouseLeave={(e) => {
-                        e.currentTarget.style.backgroundColor = theme.btnBg;
+                        e.currentTarget.style.backgroundColor = bagAdded ? theme.positive : theme.btnBg;
                       }}
-                      className={`flex-1 inline-flex items-center justify-center gap-2 py-3.5 px-6 ${btnRadius} text-white text-sm font-bold disabled:opacity-40 transition-colors cursor-pointer shadow-sm`}
+                      className={`flex-1 inline-flex items-center justify-center gap-2 py-3.5 px-6 ${btnRadius} text-white text-sm font-bold disabled:opacity-40 cursor-pointer shadow-sm uf-btn-tactile`}
                     >
-                      <ShoppingBag className="w-4 h-4" />
-                      {activeVariant?.stock > 0
+                      {bagAdded ? (
+                        <Check className="w-4 h-4 animate-uf-pop" />
+                      ) : (
+                        <ShoppingBag className="w-4 h-4" />
+                      )}
+                      {bagAdded
+                        ? 'ADDED TO BAG'
+                        : activeVariant?.stock > 0
                         ? `ADD TO BAG · ${formatINR((activeVariant?.price || 0) * qty)}`
                         : 'OUT OF STOCK'}
                     </button>
@@ -1489,11 +1512,16 @@ export function ProductDetailPage() {
           <button
             type="button"
             disabled={activeVariant.stock <= 0}
-            onClick={() => addToCart(product, activeVariant, qty, true)}
-            style={{ backgroundColor: theme.accent }}
-            className="px-5 py-2.5 rounded-full text-white text-xs font-bold shrink-0 cursor-pointer hover:opacity-90"
+            onClick={handleAddToBag}
+            style={{ backgroundColor: bagAdded ? theme.positive : theme.accent }}
+            className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-full text-white text-xs font-bold shrink-0 cursor-pointer uf-btn-tactile"
           >
-            {activeVariant.stock > 0 ? 'Add to Bag' : 'Out of Stock'}
+            {bagAdded && <Check className="w-3.5 h-3.5 animate-uf-pop" />}
+            {bagAdded
+              ? 'Added'
+              : activeVariant.stock > 0
+              ? 'Add to Bag'
+              : 'Out of Stock'}
           </button>
         </div>
       )}

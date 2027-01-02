@@ -15,6 +15,13 @@ export function ProductCard({ product, preferredSize = '' }) {
   const variants = product.variants || [];
   const defaultIdx = variants.length > 1 && product.category === 'perfume' ? 1 : 0;
   const [selectedIdx, setSelectedIdx] = useState(defaultIdx);
+  const [justAdded, setJustAdded] = useState(false);
+
+  useEffect(() => {
+    if (!justAdded) return undefined;
+    const t = setTimeout(() => setJustAdded(false), 1350);
+    return () => clearTimeout(t);
+  }, [justAdded]);
 
   useEffect(() => {
     if (!preferredSize || !variants.length) {
@@ -153,11 +160,22 @@ export function ProductCard({ product, preferredSize = '' }) {
           <button
             type="button"
             disabled={!activeVariant || activeVariant.stock <= 0}
-            onClick={() => addToCart(product, activeVariant, 1)}
-            className="inline-flex items-center gap-1 sm:gap-1.5 px-3 sm:px-4 py-1.5 rounded-full border border-[#1E261B]/25 bg-white text-[11px] sm:text-xs font-bold text-[#1E261B] hover:bg-[#E8412C] hover:text-white hover:border-[#E8412C] disabled:opacity-40 transition-colors cursor-pointer shrink-0"
+            onClick={() => {
+              addToCart(product, activeVariant, 1);
+              setJustAdded(true);
+            }}
+            className={`inline-flex items-center gap-1 sm:gap-1.5 px-3 sm:px-4 py-1.5 rounded-full border text-[11px] sm:text-xs font-bold disabled:opacity-40 cursor-pointer shrink-0 uf-btn-tactile ${
+              justAdded
+                ? 'bg-[#1E261B] text-white border-[#1E261B]'
+                : 'border-[#1E261B]/25 bg-white text-[#1E261B] hover:bg-[#E8412C] hover:text-white hover:border-[#E8412C]'
+            }`}
           >
-            <Plus className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
-            {activeVariant?.stock > 0 ? 'Add' : 'Out'}
+            {justAdded ? (
+              <Check className="w-3 h-3 sm:w-3.5 sm:h-3.5 animate-uf-pop" />
+            ) : (
+              <Plus className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
+            )}
+            {justAdded ? 'Added' : activeVariant?.stock > 0 ? 'Add' : 'Out'}
           </button>
         </div>
       </div>

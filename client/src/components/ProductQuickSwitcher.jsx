@@ -20,6 +20,7 @@ export function ProductQuickSwitcher({
   const railRef = useRef(null);
   const activeChipRef = useRef(null);
   const searchInputRef = useRef(null);
+  const hasMountedRef = useRef(false);
 
   const [pickerOpen, setPickerOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
@@ -36,12 +37,27 @@ export function ProductQuickSwitcher({
   useEffect(() => {
     const el = activeChipRef.current;
     const container = railRef.current;
-    if (el && container) {
-      const targetLeft = el.offsetLeft - container.clientWidth / 2 + el.clientWidth / 2;
-      container.scrollTo({
-        left: Math.max(0, targetLeft),
-        behavior: 'smooth'
-      });
+    if (!el || !container) return;
+
+    const targetLeft = Math.max(
+      0,
+      el.offsetLeft - container.clientWidth / 2 + el.clientWidth / 2
+    );
+
+    if (!hasMountedRef.current) {
+      hasMountedRef.current = true;
+      container.scrollTo({ left: targetLeft, behavior: 'auto' });
+      return;
+    }
+
+    const viewLeft = container.scrollLeft;
+    const viewRight = viewLeft + container.clientWidth;
+    const chipLeft = el.offsetLeft;
+    const chipRight = chipLeft + el.offsetWidth;
+    const alreadyVisible = chipLeft >= viewLeft + 10 && chipRight <= viewRight - 10;
+
+    if (!alreadyVisible) {
+      container.scrollTo({ left: targetLeft, behavior: 'smooth' });
     }
   }, [currentProduct?.slug]);
 
