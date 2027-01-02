@@ -364,8 +364,17 @@ export function AccountPage() {
         {activeTab === 'orders' && (
           <div className="space-y-4">
             {loadingAccount ? (
-              <div className="rounded-3xl bg-white border border-[#D5DEC9] p-10 text-center text-sm text-[#53604E]">
-                Loading your order history...
+              <div className="space-y-3" aria-busy="true">
+                {Array.from({ length: 3 }).map((_, idx) => (
+                  <div key={idx} className="rounded-3xl bg-white border border-[#D5DEC9] p-6 space-y-3">
+                    <div className="flex items-center justify-between">
+                      <div className="h-4 w-36 rounded-full uf-shimmer" />
+                      <div className="h-6 w-24 rounded-full uf-shimmer" />
+                    </div>
+                    <div className="h-3.5 w-2/3 rounded-full uf-shimmer" />
+                    <div className="h-3.5 w-1/3 rounded-full uf-shimmer" />
+                  </div>
+                ))}
               </div>
             ) : orders.length === 0 ? (
               <div className="rounded-3xl bg-white border border-[#D5DEC9] p-10 text-center space-y-4">

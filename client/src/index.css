@@ -153,6 +153,28 @@
   animation: uf-drawer-in 0.28s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
+@keyframes uf-shimmer-sweep {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+.uf-shimmer {
+  background: linear-gradient(
+    105deg,
+    #ede9dd 22%,
+    #f9f7f0 38%,
+    #ffffff 46%,
+    #f9f7f0 54%,
+    #ede9dd 70%
+  );
+  background-size: 260% 100%;
+  animation: uf-shimmer-sweep 1.65s cubic-bezier(0.25, 0.46, 0.45, 0.94) infinite;
+}
+
 @keyframes uf-pop-check {
   0% {
     opacity: 0;
@@ -200,7 +222,8 @@
   .animate-uf-title-reveal,
   .animate-uf-fade-soft,
   .animate-uf-drawer-in,
-  .animate-uf-pop {
+  .animate-uf-pop,
+  .uf-shimmer {
     animation: none !important;
   }
   .uf-btn-tactile {

@@ -21,6 +21,7 @@ import { RollingPhotoDeck } from '../components/RollingPhotoDeck';
 import { HorizontalScrollRail } from '../components/HorizontalScrollRail';
 import { InstagramReelsStrip } from '../components/InstagramReelsStrip';
 import { ProductQuickSwitcher } from '../components/ProductQuickSwitcher';
+import { ProductDetailSkeleton, Studio3DSkeleton } from '../components/ShimmerSkeletons';
 
 const Product3DPreview = lazy(() =>
   import('../components/Product3DPreview').then((m) => ({ default: m.Product3DPreview }))
@@ -168,11 +169,7 @@ export function ProductDetailPage() {
   }, [product, activeVariant]);
 
   if (loading) {
-    return (
-      <div className="min-h-[65vh] flex items-center justify-center text-[#53604E] bg-[#F7F5EF]">
-        Loading fragrance...
-      </div>
-    );
+    return <ProductDetailSkeleton />;
   }
 
   if (!product || !exp) {
@@ -316,20 +313,7 @@ export function ProductDetailPage() {
               </div>
 
               {previewMode === '3d' ? (
-                <Suspense
-                  fallback={
-                    <div
-                      className="h-[420px] rounded-3xl border flex items-center justify-center text-sm font-semibold animate-pulse"
-                      style={{
-                        backgroundColor: theme.surfaceBg,
-                        borderColor: theme.border,
-                        color: theme.muted
-                      }}
-                    >
-                      Loading 3D Fragrance Studio...
-                    </div>
-                  }
-                >
+                <Suspense fallback={<Studio3DSkeleton />}>
                   <Product3DPreview
                     product={product}
                     activeVariant={activeVariant}

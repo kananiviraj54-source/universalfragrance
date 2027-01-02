@@ -19,6 +19,7 @@ import { HorizontalScrollRail } from '../components/HorizontalScrollRail';
 import { ProductCard } from '../components/ProductCard';
 import { BoxBuilder } from '../components/BoxBuilder';
 import { InstagramReelsStrip } from '../components/InstagramReelsStrip';
+import { CategoryGridSkeleton, ProductCardsSkeleton } from '../components/ShimmerSkeletons';
 import { useStore } from '../context/StoreContext';
 import { CATEGORY_LABELS, OCCASION_OPTIONS, parseOccasions } from '../utils/format';
 
@@ -327,14 +328,7 @@ export function HomePage() {
 
           <div className="lg:col-span-9 min-w-0">
             {loading ? (
-              <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 xl:gap-5">
-                {Array.from({ length: 4 }).map((_, i) => (
-                  <div
-                    key={i}
-                    className="h-80 rounded-t-[110px] rounded-b-3xl bg-[#F7F5EF] animate-pulse border border-[#E2E8DA]"
-                  />
-                ))}
-              </div>
+              <CategoryGridSkeleton />
             ) : (
               <CategoryShowcaseGrid products={products} onSelectCategory={selectCategory} />
             )}
@@ -379,14 +373,7 @@ export function HomePage() {
             </div>
 
             {loading ? (
-              <div className="flex gap-4 overflow-hidden">
-                {Array.from({ length: 4 }).map((_, i) => (
-                  <div
-                    key={i}
-                    className="shrink-0 w-[220px] sm:w-[258px] h-96 rounded-3xl bg-[#F7F5EF] animate-pulse border border-[#E2E8DA]"
-                  />
-                ))}
-              </div>
+              <ProductCardsSkeleton count={4} />
             ) : (
               <HorizontalScrollRail
                 ariaLabel="Curated highlights"

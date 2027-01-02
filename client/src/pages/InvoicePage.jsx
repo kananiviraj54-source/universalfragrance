@@ -40,8 +40,16 @@ export function InvoicePage() {
 
   if (loading) {
     return (
-      <main className="max-w-4xl mx-auto px-4 py-16 text-center text-sm text-[#53604E]">
-        Loading commercial GST invoice…
+      <main className="max-w-4xl mx-auto px-4 py-12 space-y-4" aria-busy="true">
+        <div className="rounded-3xl bg-white border border-[#D5DEC9] p-8 space-y-5">
+          <div className="flex justify-between items-center">
+            <div className="h-8 w-44 rounded-xl uf-shimmer" />
+            <div className="h-8 w-28 rounded-full uf-shimmer" />
+          </div>
+          <div className="h-4 w-1/2 rounded-full uf-shimmer" />
+          <div className="h-40 w-full rounded-2xl uf-shimmer" />
+          <div className="h-12 w-full rounded-2xl uf-shimmer" />
+        </div>
       </main>
     );
   }

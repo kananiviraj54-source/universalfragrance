@@ -6,6 +6,7 @@ import { Header } from './components/Header';
 import { Footer } from './components/Footer';
 import { CartDrawer } from './components/CartDrawer';
 import { Toast } from './components/Toast';
+import { PageRouteSkeleton, ProductDetailSkeleton } from './components/ShimmerSkeletons';
 import { HomePage } from './pages/HomePage';
 
 const ProductDetailPage = lazy(() =>
@@ -43,11 +44,11 @@ const AdminPage = lazy(() =>
 );
 
 function RouteFallback() {
-  return (
-    <div className="min-h-[55vh] flex items-center justify-center text-sm font-medium text-[#53604E]">
-      Loading…
-    </div>
-  );
+  const location = useLocation();
+  if (location.pathname.startsWith('/product/')) {
+    return <ProductDetailSkeleton />;
+  }
+  return <PageRouteSkeleton />;
 }
 
 function AppShell() {

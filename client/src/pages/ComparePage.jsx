@@ -157,9 +157,22 @@ export function ComparePage() {
 
   if (loading) {
     return (
-      <div className="min-h-[65vh] flex items-center justify-center bg-[#F7F5EF] text-[#53604E]">
-        Loading fragrance comparison...
-      </div>
+      <main className="min-h-[75vh] bg-[#F7F5EF] py-10 sm:py-14 px-4 sm:px-6 lg:px-8" aria-busy="true">
+        <div className="max-w-7xl mx-auto space-y-6">
+          <div className="h-4 w-28 rounded-full uf-shimmer" />
+          <div className="h-10 w-72 rounded-2xl uf-shimmer" />
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-5 pt-2">
+            {Array.from({ length: 3 }).map((_, idx) => (
+              <div key={idx} className="rounded-3xl bg-white border border-[#E2E8DA] p-5 space-y-4">
+                <div className="aspect-[4/4.3] rounded-2xl uf-shimmer" />
+                <div className="h-5 w-36 rounded-full uf-shimmer" />
+                <div className="h-4 w-full rounded-full uf-shimmer" />
+                <div className="h-4 w-2/3 rounded-full uf-shimmer" />
+              </div>
+            ))}
+          </div>
+        </div>
+      </main>
     );
   }
 
