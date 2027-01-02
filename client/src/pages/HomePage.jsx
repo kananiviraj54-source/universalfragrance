@@ -293,7 +293,9 @@ export function HomePage() {
             </h2>
 
             <p className="text-xs sm:text-sm text-[#53604E] leading-relaxed max-w-xs">
-              Explore all {products.length} blends across perfumes, alcohol-free 6 ml attar, solid balms &amp; car diffusers.
+              {products.length > 0
+                ? `Explore all ${products.length} blends across perfumes, alcohol-free 6 ml attar, solid balms & car diffusers.`
+                : 'Explore signature blends across perfumes, alcohol-free 6 ml attar, solid balms & car diffusers.'}
             </p>
 
             <div className="flex flex-wrap items-center gap-2.5 pt-1">
@@ -313,7 +315,7 @@ export function HomePage() {
                   className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-full bg-[#E8412C] hover:bg-[#C93320] text-white text-xs font-bold transition-colors cursor-pointer shadow-2xs"
                 >
                   <LayoutGrid className="w-3.5 h-3.5" />
-                  Explore All {products.length} Scents
+                  {products.length > 0 ? `Explore All ${products.length} Scents` : 'Explore All Scents'}
                 </button>
               )}
               <Link
@@ -347,7 +349,9 @@ export function HomePage() {
                   Bestsellers &amp; New Arrivals
                 </h2>
                 <p className="text-xs sm:text-sm text-[#53604E] mt-1">
-                  Handpicked favourites — filter by tag or click Show All to browse all {products.length} products.
+                  {products.length > 0
+                    ? `Handpicked favourites — filter by tag or click Show All to browse all ${products.length} products.`
+                    : 'Handpicked favourites across every fragrance family.'}
                 </p>
               </div>
 
@@ -397,7 +401,7 @@ export function HomePage() {
                 onClick={() => selectCategory('all')}
                 className="px-7 py-3 rounded-full bg-[#E8412C] hover:bg-[#C93320] text-white text-sm font-bold transition-colors cursor-pointer shadow-xs"
               >
-                Show All {products.length} Products →
+                {products.length > 0 ? `Show All ${products.length} Products →` : 'Show All Products →'}
               </button>
             </div>
           </div>

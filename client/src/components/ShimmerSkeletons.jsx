@@ -118,7 +118,11 @@ export function ProductDetailSkeleton() {
 
 export function CategoryGridSkeleton() {
   return (
-    <div className="flex overflow-hidden gap-3.5 pb-2 lg:grid lg:grid-cols-4 lg:gap-4 xl:gap-5">
+    <div
+      className="flex overflow-hidden gap-3.5 pb-2 lg:grid lg:grid-cols-4 lg:gap-4 xl:gap-5"
+      aria-busy="true"
+      aria-label="Loading collections"
+    >
       {Array.from({ length: 4 }).map((_, i) => (
         <div
           key={i}
@@ -140,7 +144,7 @@ export function CategoryGridSkeleton() {
 
 export function ProductCardsSkeleton({ count = 4 }) {
   return (
-    <div className="flex gap-4 sm:gap-5 overflow-hidden">
+    <div className="flex gap-4 sm:gap-5 overflow-hidden" aria-busy="true" aria-label="Loading fragrances">
       {Array.from({ length: count }).map((_, i) => (
         <div
           key={i}
